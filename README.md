@@ -2,6 +2,8 @@
 
 This is my passion project. I enjoy recycling e-waste that was treated as trash and turning those devices back into working machines.
 
+This project was done with my brother [@TimWhiting](https://github.com/TimWhiting) and [@Browens5](https://github.com/Browens5).
+
 These jailbreak apps and Mac tools run on the **iPad mini (1st generation)** (`iPad2,5`) with **iOS 9.3.5**. They are sideloaded apps for 32-bit `armv7`, 512 MB of RAM, and iOS 9 WebKit. They are not App Store builds.
 
 ## What I built
@@ -20,7 +22,7 @@ Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) 
 
 | App | What it does |
 |-----|----------------|
-| [Starlight Hill](apps/StarlightHill/) | Native SceneKit sledding game created by Brian Owens, with local play and online rooms |
+| [Starlight Hill](apps/StarlightHill/) | Native SceneKit sledding game created by [@Browens5](https://github.com/Browens5), with local play and online rooms |
 | [Kids Studio](apps/KidColoring/) | Native coloring, letter tracing, speech, and mazes |
 | [KidChess](apps/KidChess/) | Chess app with offline bots, local Wi-Fi play, puzzles, lessons, and a Lichess client with no chat |
 | [Games](apps/Games/) | HTML5 game shelf in a `UIWebView`, including Dragon Hop, Flamingo Run, Penguin Maze, and Eagle Dive |
@@ -42,7 +44,7 @@ Several games and learning apps include a parent PIN and a daily time limit. A p
 |------|----------------|
 | [iPad App Pusher](mac-tools/iPad%20App%20Pusher/) | Mac window and command-line tool that installs built `.deb` files over SSH, one iPad at a time |
 | [app-creator](app-creator/) | Scaffolds a new native app or HTML5 game, checks the iOS 9 build rules, and can deploy a package |
-| [lockdown](lockdown/) | Restrictions profile and `profiletool` helper that whitelist chosen apps and hide the rest of the home screen |
+| [lockdown](lockdown/) | Restrictions profile and `profiletool` helper by [@TimWhiting](https://github.com/TimWhiting) that whitelist chosen apps and hide the rest of the home screen |
 | [flutter-ios9](flutter-ios9/) | Prototype work to run a Flutter build of Whiting Games on this iPad |
 | [MyApp sample](samples/MyApp/) | Small native sample app used while scaffolding new projects |
 
@@ -76,7 +78,11 @@ The P1S Windows bridge reads printer credentials from a local `config.json`. Cop
 
 ## Credits
 
-Starlight Hill was created by Brian Owens. The iPad app in this repository is a port of his game.
+This project was done with [@TimWhiting](https://github.com/TimWhiting) and [@Browens5](https://github.com/Browens5).
+
+Starlight Hill was created by [@Browens5](https://github.com/Browens5). The iPad app in this repository is a port of that game.
+
+[@TimWhiting](https://github.com/TimWhiting) added the lockdown Restrictions profile and `profiletool`.
 
 Several apps are iOS 9 ports of existing open-source games. Upstream licenses stay in those app folders, including SuperTux, Tux Racer, Jump n Bump, Liquid Wars, and the HTML5 games listed in [`apps/Games/NOTICE`](apps/Games/NOTICE).
 
