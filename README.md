@@ -1,6 +1,6 @@
 # iPad apps for iOS 9.3.5
 
-This is my passion project. I enjoy recycling e-waste that was treated as trash and turning those devices back into working machines.
+This is my passion project. I enjoy recycling e-waste that was treated as trash and turning those devices back into working machines. I originally got 40 ipad mini a1432s from my local school that was ready to throw them away. I got them at a better deal than any esp32 device I could have hoped to.
 
 This project was done with my brother [@TimWhiting](https://github.com/TimWhiting) and [@Browens5](https://github.com/Browens5).
 
