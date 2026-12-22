@@ -20,7 +20,7 @@ Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) 
 
 | App | What it does |
 |-----|----------------|
-| [Starlight Hill](apps/StarlightHill/) | Native SceneKit sledding game with local play and online rooms |
+| [Starlight Hill](apps/StarlightHill/) | Native SceneKit sledding game created by Brian Owens, with local play and online rooms |
 | [Kids Studio](apps/KidColoring/) | Native coloring, letter tracing, speech, and mazes |
 | [KidChess](apps/KidChess/) | Chess app with offline bots, local Wi-Fi play, puzzles, lessons, and a Lichess client with no chat |
 | [Games](apps/Games/) | HTML5 game shelf in a `UIWebView`, including Dragon Hop, Flamingo Run, Penguin Maze, and Eagle Dive |
@@ -75,6 +75,8 @@ Built `.deb` files are gitignored. Rebuild them from source.
 The P1S Windows bridge reads printer credentials from a local `config.json`. Copy [`apps/P1S-Controller/windows-bridge/config.example.json`](apps/P1S-Controller/windows-bridge/config.example.json) and fill in your own values. Do not commit that file.
 
 ## Credits
+
+Starlight Hill was created by Brian Owens. The iPad app in this repository is a port of his game.
 
 Several apps are iOS 9 ports of existing open-source games. Upstream licenses stay in those app folders, including SuperTux, Tux Racer, Jump n Bump, Liquid Wars, and the HTML5 games listed in [`apps/Games/NOTICE`](apps/Games/NOTICE).
 

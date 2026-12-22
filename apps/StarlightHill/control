@@ -5,5 +5,5 @@ Version: 1.1.1
 Architecture: iphoneos-arm
 Description: Native 3D SceneKit sledding game for iPad mini 1 (iOS 9.3.5) with exact Starlight Hill terrain, all 6 rides and costumes, and live Cloudflare cross-play multiplayer.
 Maintainer: Dan Whiting
-Author: Dan Whiting
+Author: Brian Owens
 Section: Games

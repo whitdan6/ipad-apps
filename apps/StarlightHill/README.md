@@ -1,5 +1,7 @@
 # Starlight Hill for iPad mini
 
+Starlight Hill was created by Brian Owens. This folder is the iPad mini port of his game.
+
 The app targets the first iPad mini in landscape at 1024 × 768, armv7, iOS 9.3.5. UIKit handles touch and menus. SceneKit renders the 3D world. The simulation runs offline in the system JavaScriptCore framework, using the supplied TypeScript engine compiled to ES5. No web view or remote script is involved.
 
 ## Build and test
