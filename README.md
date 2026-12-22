@@ -1,12 +1,12 @@
 # iPad apps for iOS 9.3.5
 
-Portfolio of jailbreak apps and Mac tools for the **iPad mini (1st generation)** (`iPad2,5`) running **iOS 9.3.5**.
+This is my passion project. I enjoy recycling e-waste that was treated as trash and turning those devices back into working machines.
 
-These are sideloaded jailbreak apps. They are built for 32-bit `armv7`, 512 MB of RAM, and iOS 9 WebKit. They are not App Store builds.
+These jailbreak apps and Mac tools run on the **iPad mini (1st generation)** (`iPad2,5`) with **iOS 9.3.5**. They are sideloaded apps for 32-bit `armv7`, 512 MB of RAM, and iOS 9 WebKit. They are not App Store builds.
 
 ## What I built
 
-I brought a retired iPad platform back into use as a small app and device-management stack:
+I brought that retired iPad platform back into use as a small app and device-management stack:
 
 - Native Objective-C / UIKit apps, plus a few C++ and HTML5 ports, compiled on a Mac without a full modern Xcode project.
 - `.deb` packaging that iOS 9 `dpkg` will accept.
