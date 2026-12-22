@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Arcade Games</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-box-sizing: border-box;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #060811;
+  color: #f8fafc;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+#wrap {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 18px 24px 18px;
+}
+.header {
+  text-align: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #1e293b;
+}
+.title {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 5px;
+  color: #38bdf8;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+}
+.subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+.grid {
+  text-align: center;
+  font-size: 0;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+.card {
+  display: inline-block;
+  vertical-align: top;
+  width: 222px;
+  margin: 8px;
+  background: #0f1626;
+  border: 2px solid #24324a;
+  border-radius: 14px;
+  overflow: hidden;
+  text-decoration: none;
+  color: #f8fafc;
+  text-align: left;
+  font-size: 14px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  -webkit-box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.card:active {
+  border-color: #38bdf8;
+  -webkit-transform: scale(0.97);
+  transform: scale(0.97);
+}
+.thumb-box {
+  width: 100%;
+  height: 132px;
+  background: #000;
+  overflow: hidden;
+  text-align: center;
+  line-height: 132px;
+  border-bottom: 1px solid #1e293b;
+}
+.thumb-box img {
+  max-width: 100%;
+  max-height: 100%;
+  vertical-align: middle;
+  display: inline-block;
+}
+.meta {
+  padding: 10px 12px 11px 12px;
+}
+.row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: baseline;
+  align-items: baseline;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+}
+.name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #f8fafc;
+}
+.year {
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  background: #0b2538;
+  border: 1px solid #155e75;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.desc {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #94a3b8;
+  height: 30px;
+  overflow: hidden;
+}
+@media screen and (orientation: landscape) {
+  #wrap { padding: 12px 14px 16px 14px; }
+  .header { margin-bottom: 10px; padding-bottom: 8px; }
+  .title { font-size: 26px; }
+  .card { width: 226px; margin: 7px; }
+  .thumb-box { height: 118px; line-height: 118px; }
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="header">
+    <div class="title">ARCADE GAMES</div>
+    <div class="subtitle">11 Classic Arcade Cabinets &bull; 1971 &ndash; 1981</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+(function () {
+  var GAMES = [
+    { slug: 'pac-man',         name: 'Pac-Man',         year: '1980', desc: 'Chomp dots, dodge ghosts, grab power pellets.' },
+    { slug: 'space-invaders',  name: 'Space Invaders',  year: '1978', desc: 'Defend Earth behind destructible shields.' },
+    { slug: 'galaxian',        name: 'Galaxian',        year: '1979', desc: 'Swooping alien convoys in full RGB color.' },
+    { slug: 'asteroids',       name: 'Asteroids',       year: '1979', desc: 'Blast drifting rocks & UFOs in zero-G.' },
+    { slug: 'breakout',        name: 'Breakout',        year: '1976', desc: 'Smash 8 rows of bricks at rising speeds.' },
+    { slug: 'centipede',       name: 'Centipede',       year: '1980', desc: 'Blast through a winding mushroom field.' },
+    { slug: 'missile-command', name: 'Missile Command', year: '1980', desc: 'Tap the sky to defend 6 cities with 3 silos.' },
+    { slug: 'defender',        name: 'Defender',        year: '1981', desc: 'Rescue humanoids with lasers & smart bombs.' },
+    { slug: 'lunar-lander',    name: 'Lunar Lander',    year: '1979', desc: 'Manage thrust & fuel to land softly.' },
+    { slug: 'pong',            name: 'Pong',            year: '1972', desc: 'The 1972 Atari paddle classic.' },
+    { slug: 'computer-space',  name: 'Computer Space',  year: '1971', desc: 'The first arcade cabinet. Duel 2 saucers.' }
+  ];
+  var grid = document.getElementById('grid');
+  for (var i = 0; i < GAMES.length; i++) {
+    var g = GAMES[i];
+    var a = document.createElement('a');
+    a.className = 'card';
+    a.href = 'games/' + g.slug + '/index.html';
+    a.innerHTML =
+      '<div class="thumb-box"><img src="thumbs/' + g.slug + '.jpg" alt="' + g.name + '"></div>' +
+      '<div class="meta">' +
+        '<div class="row"><span class="name">' + g.name + '</span><span class="year">' + g.year + '</span></div>' +
+        '<div class="desc">' + g.desc + '</div>' +
+      '</div>';
+    grid.appendChild(a);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+#ifndef IOS_SHIM_SDL2_SYSWM_H
+#define IOS_SHIM_SDL2_SYSWM_H
+#endif

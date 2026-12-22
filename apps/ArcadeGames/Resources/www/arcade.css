@@ -1,0 +1,357 @@
+/* Strict iOS 9.3.5 compatible stylesheet (no CSS Grid, no gap, no aspect-ratio) */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-box-sizing: border-box;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #05070d;
+  color: #f8fafc;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+/* --- Game screen shell --- */
+#arcade-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  background: #0c111d;
+  border-bottom: 1px solid #1e293b;
+  z-index: 50;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+.tb-group {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.tb-title {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 44px;
+  line-height: 44px;
+  width: 260px;
+  margin-left: -130px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #e2e8f0;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-btn {
+  display: inline-block;
+  height: 30px;
+  line-height: 28px;
+  padding: 0 12px;
+  margin-left: 6px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #172033;
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tb-btn:first-child {
+  margin-left: 0;
+}
+
+.tb-btn:active, .tb-btn.active {
+  background: #38bdf8;
+  border-color: #7dd3fc;
+  color: #020617;
+}
+
+.tb-btn-start {
+  background: #166534;
+  border-color: #4ade80;
+  color: #dcfce7;
+}
+
+.tb-btn-start:active, .tb-btn-start.active {
+  background: #4ade80;
+  color: #052e16;
+}
+
+.tb-btn-muted {
+  background: #3f1d2e;
+  border-color: #fb7185;
+  color: #ffe4e6;
+}
+
+.tb-btn-glow-on {
+  background: #0e7490;
+  border-color: #22d3ee;
+  color: #ecfeff;
+}
+
+#arcade-stage {
+  position: fixed;
+  top: 44px;
+  left: 0;
+  right: 0;
+  bottom: 160px;
+  background: #000;
+  overflow: hidden;
+}
+
+#arcade-stage canvas {
+  position: absolute;
+  display: block;
+  background: #000;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+/* --- Bottom control dock --- */
+#arcade-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 160px;
+  background: #090d16;
+  border-top: 1px solid #1e293b;
+  z-index: 40;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  padding: 10px 22px;
+}
+
+#arcade-dock.dock-compact {
+  height: 92px;
+  padding: 8px 18px;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+#arcade-dock.dock-center {
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.dock-cluster {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.dock-col {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.ac-btn {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  border-radius: 16px;
+  border: 2px solid #334155;
+  background: #141c2f;
+  color: #f8fafc;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.6px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08), 0 4px 0 #020617;
+  -webkit-box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08), 0 4px 0 #020617;
+  margin: 0 7px;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.ac-btn.pressed {
+  background: #38bdf8;
+  border-color: #bae6fd;
+  color: #020617;
+  -webkit-transform: translateY(2px);
+  transform: translateY(2px);
+  box-shadow: none;
+  -webkit-box-shadow: none;
+}
+
+.ac-btn-dir {
+  width: 96px;
+  height: 92px;
+  font-size: 32px;
+}
+
+.ac-btn-dir-wide {
+  width: 118px;
+  height: 96px;
+  font-size: 34px;
+}
+
+.ac-btn-vert {
+  width: 132px;
+  height: 58px;
+  font-size: 26px;
+  margin: 4px 0;
+}
+
+.ac-btn-fire {
+  width: 112px;
+  height: 102px;
+  border-radius: 50%;
+  background: #7f1d1d;
+  border-color: #ef4444;
+  color: #fee2e2;
+  font-size: 18px;
+}
+
+.ac-btn-fire.pressed {
+  background: #ef4444;
+  border-color: #fecaca;
+  color: #fff;
+}
+
+.ac-btn-thrust {
+  width: 96px;
+  height: 92px;
+  border-radius: 22px;
+  background: #1e3a5f;
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  font-size: 14px;
+}
+
+.ac-btn-aux {
+  width: 78px;
+  height: 68px;
+  border-radius: 16px;
+  background: #3b2f0b;
+  border-color: #facc15;
+  color: #fef9c3;
+  font-size: 12px;
+}
+
+.ac-btn-aux.pressed {
+  background: #facc15;
+  border-color: #fef08a;
+  color: #1c1917;
+}
+
+.ac-btn-purple {
+  background: #3b1d5a;
+  border-color: #c084fc;
+  color: #f3e8ff;
+}
+
+.ac-btn-purple.pressed {
+  background: #c084fc;
+  border-color: #f3e8ff;
+  color: #1e1030;
+}
+
+.ac-btn-silo {
+  width: 150px;
+  height: 64px;
+  font-size: 14px;
+  background: #172554;
+  border-color: #60a5fa;
+  color: #dbeafe;
+  margin: 0 10px;
+}
+
+/* 4-way D-pad (plus layout using 3x3 fixed table-less grid via flex rows) */
+.dpad {
+  position: relative;
+  width: 168px;
+  height: 138px;
+}
+
+.dpad .ac-btn {
+  position: absolute;
+  margin: 0;
+  width: 56px;
+  height: 46px;
+  font-size: 20px;
+  border-radius: 11px;
+}
+
+.dpad .dp-up    { left: 56px;  top: 0;    }
+.dpad .dp-down  { left: 56px;  bottom: 0; }
+.dpad .dp-left  { left: 0;     top: 46px; }
+.dpad .dp-right { right: 0;    top: 46px; }
+.dpad-center {
+  position: absolute;
+  left: 56px;
+  top: 46px;
+  width: 56px;
+  height: 46px;
+  background: #0f172a;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.dock-hint {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-align: center;
+  padding: 0 10px;
+}
+
+/* Landscape tighter dock so vertical/4:3 canvases stay large */
+@media screen and (orientation: landscape) and (max-height: 800px) {
+  #arcade-dock {
+    height: 138px;
+    padding: 8px 26px;
+  }
+  #arcade-dock.dock-compact {
+    height: 80px;
+  }
+  .ac-btn-dir { width: 92px; height: 82px; }
+  .ac-btn-dir-wide { width: 114px; height: 84px; }
+  .ac-btn-vert { width: 126px; height: 52px; }
+  .ac-btn-fire { width: 98px; height: 90px; }
+  .ac-btn-thrust { width: 88px; height: 82px; }
+  .dpad { width: 162px; height: 124px; }
+  .dpad .ac-btn { width: 54px; height: 41px; font-size: 18px; }
+  .dpad .dp-up, .dpad .dp-down { left: 54px; }
+  .dpad .dp-left, .dpad .dp-right { top: 41px; }
+  .dpad-center { left: 54px; top: 41px; width: 54px; height: 41px; }
+}

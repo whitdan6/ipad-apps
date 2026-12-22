@@ -1,0 +1,14 @@
+{
+  "region": "global",
+  "user_id": "u_YOUR_USER_ID",
+  "mqtt_token": "YOUR_BAMBU_CLOUD_TOKEN",
+  "printer_sn": "YOUR_P1S_SERIAL",
+  "printer_name": "P1S",
+  "host": "192.168.x.x",
+  "port": 5055,
+  "printer_ip": "<PRINTER_IP>",
+  "access_code": "YOUR_ACCESS_CODE",
+  "auto_pause_spaghetti": false,
+  "ntfy_url": "",
+  "webhook_url": ""
+}

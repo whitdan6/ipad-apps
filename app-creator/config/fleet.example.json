@@ -1,0 +1,15 @@
+{
+  "ssh_user": "root",
+  "ssh_key": "~/.ssh/id_rsa",
+  "devices": {
+    "dev": { "ip": "192.168.1.101", "label": "Test iPad" },
+    "kid1": { "ip": "192.168.1.102", "label": "Kid iPad 1" },
+    "kid2": { "ip": "192.168.1.103", "label": "Kid iPad 2" },
+    "kiosk": { "ip": "192.168.1.150", "label": "Dedicated Kiosk iPad" }
+  },
+  "groups": {
+    "dev": ["dev"],
+    "kids": ["kid1", "kid2"],
+    "kiosk": ["kiosk"]
+  }
+}

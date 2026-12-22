@@ -1,0 +1,4 @@
+#ifndef IOS_SHIM_SDL2_MIXER_H
+#define IOS_SHIM_SDL2_MIXER_H
+#define MIX_MAX_VOLUME 128
+#endif

@@ -1,0 +1,8 @@
+Package: com.dwhiting.legacyplex
+Name: LegacyPlex
+Version: 0.0.1
+Architecture: iphoneos-arm
+Description: An awesome application!
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Utilities

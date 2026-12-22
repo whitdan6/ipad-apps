@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Games</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0a0c18;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 256, ROWS = 192;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '&': [0x2,0x5,0x2,0x5,0x3],
+    '0': [0x7,0x5,0x5,0x5,0x7], '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7],
+    '3': [0x7,0x1,0x7,0x1,0x7], '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7],
+    '6': [0x7,0x4,0x7,0x5,0x7], '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7],
+    '9': [0x7,0x5,0x7,0x1,0x7], ' ': [0x0,0x0,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align) {
+    txt = String(txt).toUpperCase();
+    var w = txt.length * 4 - 1;
+    var sx = align === 'center' ? Math.round(x - w / 2) : x;
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) {
+            ctx.fillRect(sx + i * 4 + c, y + r, 1, 1);
+          }
+        }
+      }
+    }
+  }
+
+  function drawArrow(dir, x, y, col) {
+    var r, tip, c;
+    ctx.fillStyle = col;
+    for (r = 0; r < 7; r++) {
+      tip = r < 4 ? r : 6 - r;
+      c = dir === 'left' ? tip : 4 - tip;
+      ctx.fillRect(x + c, y + r, 2, 1);
+    }
+  }
+
+  function drawSprite(spr, pal, x, y, pxScale) {
+    var s = pxScale || 2;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    for (var r = 0; r < spr.length; r++) {
+      var row = spr[r];
+      for (var c = 0; c < row.length; c++) {
+        var ch = row.charAt(c);
+        if (ch !== '.' && pal[ch]) {
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(rx + c * s, ry + r * s, s, s);
+        }
+      }
+    }
+  }
+
+  var CARDS = [
+    {
+      title: 'DRAGON', sub: 'FIRE & REX', href: 'dragon.html',
+      bg: '#261414', edge: '#ff6b35',
+      pal: { 'G': '#44dd66', 'Y': '#ffe044', 'O': '#ff6622', 'W': '#ffffff' },
+      spr: ['..YY..GG....','.GGGGGGGG...','.GGWGGGG....','..GGGGGG.OO.','.GGYYYYGG...','..GG..GG....']
+    },
+    {
+      title: 'MERMAID', sub: 'LEARN & FREE', href: 'mermaid.html',
+      bg: '#0f2433', edge: '#4de8e8',
+      pal: { 'Y': '#ffd93d', 'P': '#ffc4a3', 'C': '#ff66aa', 'T': '#33e6cc' },
+      spr: ['...YYYY...','..YYPPYY..','...PPPP...','..CCCCCC..','...TTTT...','..TT..TT..']
+    },
+    {
+      title: 'SEA DRAGON', sub: 'FIRE & RESCUE', href: 'seadragon.html',
+      bg: '#0c2338', edge: '#ffd633',
+      pal: { 'G': '#44dd66', 'Y': '#ffd633', 'T': '#33d6cc', 'O': '#ff7722' },
+      spr: ['..GG..TTT...','.GGGGTTTTT..','..GG.TTTT...','.OO..TTTTT..','..GG..TT.TT.','............']
+    },
+    {
+      title: 'TREX CATCH', sub: 'ABC & 123', href: 'trexcatch.html',
+      bg: '#0d2638', edge: '#55ff88',
+      pal: { 'G': '#33cc55', 'R': '#dd3333', 'W': '#ffffff' },
+      spr: ['.GGG....RRR.','GGGGG..RRRRR','.GGG....RRR.','GGGG....RRRR','.G.G....R.R.','............']
+    },
+    {
+      title: 'UNICORN', sub: 'MAGIC DASH', href: 'unicorn.html',
+      bg: '#2a142e', edge: '#ff77cc',
+      pal: { 'W': '#ffffff', 'P': '#ff77cc', 'Y': '#ffee55', 'B': '#66ddff' },
+      spr: ['...YY.......','..WWWW......','.WWWWPP.....','..WWWWWWB...','..WW..WW....','..PP..PP....']
+    },
+    {
+      title: 'BLACK HOLE', sub: 'EAT STARS', href: 'hole.html',
+      bg: '#16102b', edge: '#b388ff',
+      pal: { 'P': '#b388ff', 'K': '#05030a', 'W': '#ffffff', 'Y': '#ffee55' },
+      spr: ['....PPPP....','..PPKKKKPP..','.PKKKKKKKKP.','.PKKKKKKKKP.','..PPKKKKPP..','W...PPPP...Y']
+    },
+    {
+      title: 'DOOM', sub: 'BLASTER', href: 'doom.html',
+      bg: '#281010', edge: '#ff4444',
+      pal: { 'R': '#ff4444', 'Y': '#ffdd44', 'G': '#667788', 'D': '#334455' },
+      spr: ['...RRRRRR...','..RYYYYYYR..','..RRRRRRRR..','...GGGGGG...','..DDDDDDDD..','..DD....DD..']
+    },
+    {
+      title: 'FLIGHT', sub: 'SKY PILOT', href: 'flight.html',
+      bg: '#102238', edge: '#55bbff',
+      pal: { 'W': '#ffffff', 'B': '#55bbff', 'R': '#ff5555', 'Y': '#ffdd44' },
+      spr: ['.....WW.....','....WWWW....','.BBBBBBBBBB.','....WWWW....','...RR..RR...','....Y..Y....']
+    },
+    {
+      title: 'FOREST', sub: 'WOODLAND', href: 'forest.html',
+      bg: '#102618', edge: '#55dd66',
+      pal: { 'G': '#44cc55', 'L': '#88ee77', 'B': '#885533' },
+      spr: ['....LLLL....','..LLGGGGLL..','.GGGGGGGGGG.','..GGGGGGGG..','....BBBB....','....BBBB....']
+    },
+    {
+      title: 'GARAGE', sub: 'FIX & RACE', href: 'garage.html',
+      bg: '#261c10', edge: '#ffaa33',
+      pal: { 'R': '#ff5533', 'Y': '#ffdd44', 'W': '#99ddff', 'K': '#333344' },
+      spr: ['............','..RRRRRR....','.RWWWWWWWR..','RRRRRRRRRRR.','.KK.....KK..','.KK.....KK..']
+    },
+    {
+      title: 'TABLE HOCKEY', title2: 'HOCKEY', sub: 'PUCK & GOAL', href: 'soccer.html',
+      bg: '#122030', edge: '#28d2ff',
+      pal: { 'C': '#28d2ff', 'D': '#082878', 'W': '#f8f8f8', 'M': '#28aaff', 'G': '#32dc78' },
+      spr: ['..CCCC......','.CCDDCC.....','..CCCC..WWW.','........WMW.','GGGG....WWW.','............']
+    },
+    {
+      title: 'MAGIC PIANO', title2: 'PIANO', sub: 'CLASSICAL', href: 'piano.html',
+      bg: '#1a1230', edge: '#ff5fa8',
+      pal: { 'W': '#ffffff', 'K': '#111122', 'P': '#ff5fa8', 'Y': '#ffdd44' },
+      spr: ['..Y.....P...','.WWW...WWW..','WWKWWKWWKWW.','WWKWWKWWKWW.','WWWWWWWWWWW.','............']
+    },
+    {
+      title: 'COTTON CANDY', title2: 'CANDY', sub: 'FAIRY BOW', href: 'cottoncandy.html',
+      bg: '#261428', edge: '#ff77cc',
+      pal: { 'P': '#ff77cc', 'W': '#ffffff', 'Y': '#ffdd44', 'G': '#55dd66' },
+      spr: ['..PPPP..Y...','.PPWWPP.YY..','..PPPP..Y...','...WW.......','...WW...GG..','............']
+    },
+    {
+      title: 'DINO TREE', sub: 'XMAS CANDY', href: 'dinotree.html',
+      bg: '#0c2418', edge: '#55ee77',
+      pal: { 'G': '#28a84a', 'Y': '#ffdd44', 'R': '#ff4466', 'T': '#33cc55' },
+      spr: ['......Y.....','.....GGG....','....GRGGG...','TT..GGGGGG..','TTT.GGRGG...','T.T...BB....']
+    },
+    {
+      title: 'SNAKE', sub: 'EAT & GROW', href: 'snake.html',
+      bg: '#0c1e14', edge: '#88ff77',
+      pal: { 'G': '#33cc55', 'L': '#88ff77', 'R': '#ff4455', 'K': '#0a140e' },
+      spr: ['..GGGGGG....','.G..........','.G..GGGGGLK.','.G..G.......','GGGGGG..RR..','........RR..']
+    },
+    {
+      title: '2048', sub: 'SLIDE', href: '2048.html',
+      bg: '#2a2418', edge: '#eee4da',
+      pal: { 'Y': '#eee4da', 'O': '#f59563', 'W': '#f2b179', 'K': '#776e65' },
+      spr: ['..YYYYYY....','.YWWWWWWY...','.YWOKKWY....','.YWWWWWWY...','.YYYYYYYY..','............']
+    },
+    {
+      title: 'MEMORY', sub: 'FRUITS', href: 'memory.html',
+      bg: '#1a1020', edge: '#ff6688',
+      pal: { 'R': '#ff4455', 'G': '#55cc44', 'Y': '#ffdd44', 'P': '#ff77aa' },
+      spr: ['..RR..GG....','.RRRR.GGGG..','.RRRR.GGGG..','..RR..GG....','...YYYY.....','.YYYYYYYY...']
+    },
+    {
+      title: 'BUBBLES', sub: 'SHOOT', href: 'bubbles.html',
+      bg: '#102028', edge: '#66ddff',
+      pal: { 'C': '#44ddff', 'R': '#ff5566', 'Y': '#ffe14d', 'W': '#ffffff' },
+      spr: ['..CC..RR....','.CCCC.RRRR..','.CCCC.RRRR..','..CC..RR....','....YY......','...YYYY.....']
+    },
+    {
+      title: 'TIC TAC', title2: 'TOE', sub: 'X AND O', href: 'tictactoe.html',
+      bg: '#24180c', edge: '#ffcc66',
+      pal: { 'B': '#4488ff', 'R': '#ff4455', 'K': '#3a2a18' },
+      spr: ['BB.KK.RR....','BB.KK.RR....','KKKKKKKK....','RR.KK.BB....','RR.KK.BB....','............']
+    },
+    {
+      title: 'CONNECT', title2: 'FOUR', sub: 'DROP IN', href: 'connectfour.html',
+      bg: '#14243a', edge: '#ff3344',
+      pal: { 'R': '#ff3344', 'Y': '#ffe14d', 'B': '#1a4a88' },
+      spr: ['BBBBBBBBBBBB','.R.Y.R.Y.R..','.Y.R.Y.R.Y..','.R.Y.R.Y.R..','.Y.R.Y.R.Y..','BBBBBBBBBBBB']
+    },
+    {
+      title: 'TANGRAM', sub: 'PUZZLE', href: 'tangram.html',
+      bg: '#102028', edge: '#55aadd',
+      pal: { 'R': '#e74c3c', 'O': '#e67e22', 'Y': '#f1c40f', 'G': '#2ecc71', 'B': '#3498db', 'P': '#9b59b6' },
+      spr: ['RRRRRYYYYY..','RRRRRYYYYY..','OOOOGGGGGG..','OOOOGGGGGG..','BBBBPPPPPP..','BBBBPPPPPP..']
+    },
+    {
+      title: 'TETRIS', sub: 'STACK', href: 'tetris.html',
+      bg: '#101018', edge: '#44ddff',
+      pal: { 'C': '#44ddff', 'Y': '#ffe14d', 'P': '#cc66ff', 'O': '#ff8833' },
+      spr: ['..CCCC......','..CCCC.YYYY.','..CCCC.YYYY.','..OOOOOOOO..','....PPPP....','....PPPP....']
+    },
+    {
+      title: 'PACMAN', sub: 'MAZE', href: 'pacman.html',
+      bg: '#101010', edge: '#ffe14d',
+      pal: { 'Y': '#ffe14d', 'K': '#101010', 'W': '#ffffff', 'B': '#2222aa' },
+      spr: ['..YYYYYY....','.YYYYYYYY...','.YYYYYY.....','.YYYYYYYY...','.YYYYYYYYY..','..YYYYYY.W..']
+    },
+    {
+      title: 'DRAGON HOP', title2: 'HOP', sub: 'CROSS RIVER', href: 'dragonhop.html',
+      bg: '#0a2030', edge: '#44ccee',
+      pal: { 'G': '#44cc66', 'T': '#3aa6a0', 'Y': '#ffe566', 'R': '#cc3355', 'S': '#9aa3a8' },
+      spr: ['....Y.......','...GGGT.....','..GGGGGG....','.G..GG..R...','SS..SS..SS..','............']
+    },
+    {
+      title: 'FLAMINGO RUN', title2: 'RUN', sub: 'TEMPLE PATH', href: 'flamingo.html',
+      bg: '#1a2840', edge: '#ff8ab0',
+      pal: { 'P': '#ff6b9a', 'L': '#ee5577', 'Y': '#ffcc66', 'G': '#2d8a44', 'T': '#c4a06a' },
+      spr: ['......PP....','.....P..Y...','....PPPP....','...PP..L....','..TT..TT....','............']
+    },
+    {
+      title: 'PENGUIN', sub: 'ICE MAZE', href: 'penguin.html',
+      bg: '#0a2038', edge: '#7ec8ff',
+      pal: { 'K': '#1a1a28', 'W': '#ffffff', 'O': '#ff9944', 'I': '#a8d8f0', 'B': '#e0e4ec' },
+      spr: ['....WW......','...WKWK.....','...WWOW.....','..KKWWKK....','..II..II....','....BB......']
+    },
+    {
+      title: 'EAGLE DIVE', title2: 'DIVE', sub: 'SWOOP CATCH', href: 'eagle.html',
+      bg: '#1a3048', edge: '#ffcc66',
+      pal: { 'B': '#7a5538', 'H': '#c8a878', 'Y': '#ffaa33', 'G': '#5a8a3a', 'W': '#e8f0f8' },
+      spr: ['..WW........','BBBBBB......','.BBHYYY.....','..BB..Y.....','....GGGG....','............']
+    }
+  ];
+
+  // Two pages: the 256x192 shelf fits 15 cards (3x5). Swipe or tap MORE.
+  var CARD_W = 46, CARD_H = 52;
+  var PER_PAGE = 15;
+  var PAGE = 0;
+
+  function pageCount() {
+    return Math.ceil(CARDS.length / PER_PAGE);
+  }
+
+  function layoutPage() {
+    var start = PAGE * PER_PAGE;
+    var i, col, row, shown;
+    for (i = 0; i < CARDS.length; i++) CARDS[i].hidden = true;
+    shown = Math.min(PER_PAGE, CARDS.length - start);
+    for (i = 0; i < shown; i++) {
+      col = i % 5;
+      row = Math.floor(i / 5);
+      CARDS[start + i].x = 5 + col * 50;
+      CARDS[start + i].y = 20 + row * 56;
+      CARDS[start + i].hidden = false;
+    }
+  }
+  layoutPage();
+
+  var stars = [];
+  for (var s = 0; s < 32; s++) {
+    stars.push({
+      x: Math.floor(Math.random() * COLS),
+      y: Math.floor(Math.random() * ROWS),
+      sp: 0.5 + Math.random() * 2
+    });
+  }
+
+  var t = 0;
+
+  function canvasPoint(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) / scale,
+      y: (clientY - rect.top) / scale
+    };
+  }
+
+  function changePage(dir) {
+    var next = PAGE + dir;
+    if (next < 0 || next >= pageCount()) return;
+    PAGE = next;
+    layoutPage();
+  }
+
+  function onTap(clientX, clientY) {
+    var p = canvasPoint(clientX, clientY);
+    var px = p.x;
+    var py = p.y;
+    var i, c;
+    if (py >= 0 && py < 18) {
+      if (px < 78) { changePage(-1); return; }
+      if (px > COLS - 78) { changePage(1); return; }
+    }
+    for (i = 0; i < CARDS.length; i++) {
+      c = CARDS[i];
+      if (c.hidden) continue;
+      if (px >= c.x && px <= c.x + CARD_W && py >= c.y && py <= c.y + CARD_H) {
+        window.location.href = c.href;
+        return;
+      }
+    }
+  }
+
+  var touchX = 0, touchY = 0, touchMoved = false;
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    if (e.touches && e.touches[0]) {
+      touchX = e.touches[0].clientX;
+      touchY = e.touches[0].clientY;
+      touchMoved = false;
+    }
+  }, false);
+  canvas.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    if (!e.touches || !e.touches[0]) return;
+    var dx = e.touches[0].clientX - touchX;
+    var dy = e.touches[0].clientY - touchY;
+    if (dx * dx + dy * dy > 64) touchMoved = true;
+  }, false);
+  canvas.addEventListener('touchend', function (e) {
+    e.preventDefault();
+    var t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    var dx = t.clientX - touchX;
+    var dy = t.clientY - touchY;
+    if (touchMoved && Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) {
+      changePage(dx < 0 ? 1 : -1);
+      return;
+    }
+    onTap(t.clientX, t.clientY);
+  }, false);
+
+  canvas.addEventListener('mousedown', function (e) {
+    e.preventDefault();
+    onTap(e.clientX, e.clientY);
+  }, false);
+
+  function loop() {
+    t += 0.04;
+    ctx.fillStyle = '#0a0c18';
+    ctx.fillRect(0, 0, COLS, ROWS);
+
+    for (var s = 0; s < stars.length; s++) {
+      var tw = Math.sin(t * stars[s].sp + s) > 0 ? '#556688' : '#223344';
+      ctx.fillStyle = tw;
+      ctx.fillRect(stars[s].x, stars[s].y, 1, 1);
+    }
+
+    var pages = pageCount();
+    var shelfTitle = PAGE === 0 ? 'PICK A GAME!' : 'MORE GAMES!';
+    drawText(shelfTitle, 128, 7, '#ffdd44', 'center');
+    if (PAGE > 0) {
+      drawArrow('left', 4, 3, '#ffe14d');
+      drawText('BACK', 16, 7, '#ffe14d', 'left');
+    }
+    if (PAGE < pages - 1) {
+      drawText('MORE', 236, 7, '#ffe14d', 'right');
+      drawArrow('right', 240, 3, '#ffe14d');
+    }
+
+    for (var i = 0; i < CARDS.length; i++) {
+      var c = CARDS[i];
+      if (c.hidden) continue;
+      ctx.fillStyle = c.bg;
+      ctx.fillRect(c.x, c.y, CARD_W, CARD_H);
+
+      ctx.fillStyle = c.edge;
+      ctx.fillRect(c.x, c.y, CARD_W, 2);
+      ctx.fillRect(c.x, c.y + CARD_H - 2, CARD_W, 2);
+      ctx.fillRect(c.x, c.y, 1, CARD_H);
+      ctx.fillRect(c.x + CARD_W - 1, c.y, 1, CARD_H);
+
+      var bob = Math.sin(t * 3 + i) * 0.6;
+      var sprW = c.spr[0].length * 2;
+      var sprX = c.x + Math.round((CARD_W - sprW) / 2);
+      drawSprite(c.spr, c.pal, sprX, c.y + 5 + bob, 2);
+
+      if (c.title2) {
+        var first = c.title.split(' ')[0];
+        drawText(first, c.x + CARD_W / 2, c.y + 24, '#ffffff', 'center');
+        drawText(c.title2, c.x + CARD_W / 2, c.y + 31, '#ffffff', 'center');
+        drawText(c.sub, c.x + CARD_W / 2, c.y + 40, c.edge, 'center');
+      } else {
+        drawText(c.title, c.x + CARD_W / 2, c.y + 27, '#ffffff', 'center');
+        drawText(c.sub, c.x + CARD_W / 2, c.y + 38, c.edge, 'center');
+      }
+    }
+
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

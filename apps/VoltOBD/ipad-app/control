@@ -1,0 +1,9 @@
+Package: com.whiting.voltob
+Name: VoltOBD
+Version: 1.0.1
+Architecture: iphoneos-arm
+Description: Chevy Volt OBD2/Mode22 live gauges via Wi-Fi ELM327 (iOS 9.3.5).
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Utilities
+Depends: firmware (>= 9.0)

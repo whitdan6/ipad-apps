@@ -1,0 +1,24 @@
+# Kids Studio / Coloring (`com.whiting.kidcoloring`) **1.2.0**
+
+Native Objective-C **UIKit** for iOS 9.3.5 (armv7). **No UIWebView.**
+
+## Sheet count: **52 unique**
+
+- 26 dinos A–Z (`public/pages/dino-*.png`)
+- 26 unicorns/fairies A–Z (`public/pages/fairy-*.png`)
+
+```zsh
+python3 tools/gen_az_pages.py   # regenerate line-art pages
+./build_deb.sh                  # → com.whiting.kidcoloring_1.2.0_iphoneos-arm.deb
+```
+
+## Features
+
+- Trace: CAPITAL + lowercase, numbered green start dots, stroke order
+- After each letter → auto-open that letter’s unique coloring sheet
+- Sheets re-lock after 1 hour without re-tracing that letter
+- AVSpeech: letter name + sound + creature name
+- Mazes: progressively harder/larger; walls hard-block
+- Color: flood-fill + brush
+
+**Entitlements must be Unix LF only.** See [`docs/AI_README_FIRST.md`](../../docs/AI_README_FIRST.md).

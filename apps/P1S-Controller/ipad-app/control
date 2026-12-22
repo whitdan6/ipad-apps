@@ -1,0 +1,9 @@
+Package: com.whiting.p1scontroller
+Name: P1S Controller
+Version: 1.0.1
+Architecture: iphoneos-arm
+Description: Lightweight Bambu Lab P1S controller talking to Windows 11 Python bridge.
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Utilities
+Depends: firmware (>= 9.0)

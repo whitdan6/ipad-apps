@@ -1,0 +1,9 @@
+Package: com.whiting.tuxracer
+Name: Tux Racer
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Extreme Tux Racer 3D downhill penguin racing with parental time limits.
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Games
+Depends: firmware (>= 9.0)

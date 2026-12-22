@@ -1,0 +1,9 @@
+Package: com.browens.games
+Name: Games
+Version: 1.1.5
+Architecture: iphoneos-arm
+Depends: firmware (>= 9.0)
+Description: Kid HTML5 games pack (UIWebView) including Eagle Dive — fly and swoop to catch ground critters (mistimed dive misses).
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Games

@@ -1,0 +1,8 @@
+Package: com.dwhiting.whitinggames
+Name: Whiting Games
+Version: 1.0.1
+Architecture: iphoneos-arm
+Description: Offline Pass & Play and local Wi-Fi multiplayer games (Flylo, Flixx, Fireworks, Glum) for iOS 9.3.5 iPad.
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Games

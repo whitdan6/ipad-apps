@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>P1S Controller</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #121417;
+      color: #f1f5f9;
+      font-family: -apple-system, Helvetica Neue, Arial, sans-serif;
+    }
+    .header {
+      display: table;
+      width: 100%;
+      margin-bottom: 14px;
+    }
+    .header-left { display: table-cell; vertical-align: middle; }
+    .header-right { display: table-cell; vertical-align: middle; text-align: right; }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .sub { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #334155;
+      color: #fff;
+    }
+    .badge-RUNNING { background: #16a34a; }
+    .badge-PAUSE { background: #d97706; }
+    .badge-FAILED { background: #dc2626; }
+    .badge-FINISH { background: #2563eb; }
+
+    .card {
+      background: #1e2329;
+      border: 1px solid #2d343f;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      margin: 0 0 10px 0;
+    }
+    .alert-box {
+      background: #450a0a;
+      border: 1px solid #dc2626;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .alert-item { font-size: 14px; margin-bottom: 6px; color: #fecaca; }
+    .progress-wrap {
+      background: #0f172a;
+      border-radius: 8px;
+      height: 22px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .progress-bar {
+      background: #22c55e;
+      height: 100%;
+      width: 0%;
+    }
+    .row { overflow: hidden; margin: 0 -6px; }
+    .col-3 { float: left; width: 33.333%; padding: 0 6px; }
+    .col-2 { float: left; width: 50%; padding: 0 6px; }
+    .stat-box {
+      background: #14171c;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-val { font-size: 20px; font-weight: 700; }
+    .stat-lbl { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+
+    button {
+      width: 100%;
+      padding: 16px 10px;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      background: #334155;
+      margin-bottom: 8px;
+    }
+    button:active { opacity: 0.75; }
+    .btn-pause { background: #d97706; }
+    .btn-resume { background: #16a34a; }
+    .btn-stop { background: #dc2626; }
+    .btn-active { background: #2563eb; }
+    .btn-small { padding: 10px 8px; font-size: 14px; }
+
+    .tray-pill {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #14171c;
+      border: 1px solid #2d343f;
+      margin: 0 6px 6px 0;
+      font-size: 13px;
+    }
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      vertical-align: middle;
+      margin-right: 6px;
+      border: 1px solid #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      <h1 id="printerName">Bambu P1S</h1>
+      <div class="sub" id="connInfo">Connecting to bridge...</div>
+    </div>
+    <div class="header-right">
+      <span class="badge" id="stateBadge">UNKNOWN</span>
+    </div>
+  </div>
+
+  <div class="alert-box" id="alertBox">
+    <div class="card-title" style="color:#fca5a5;">Print Alerts</div>
+    <div id="alertList"></div>
+    <button class="btn-small" onclick="clearAlerts()">Dismiss Alerts</button>
+  </div>
+
+  <div class="card" id="camCard" style="display:none;">
+    <div class="card-title">Camera</div>
+    <img id="camImg" style="width:100%;border-radius:8px;background:#000;display:block;">
+  </div>
+
+  <div class="card">
+    <div class="card-title">Current Print</div>
+    <div id="jobName" style="font-size:17px;font-weight:600;">Idle</div>
+    <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
+    <div class="sub" id="progText">0% &bull; Layer 0 / 0 &bull; 0m left</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Temperatures</div>
+    <div class="row">
+      <div class="col-3">
+        <div class="stat-box">
+          <div class="stat-val" id="nozzleTemp">0&deg;</div>
+          <div class="stat-lbl" id="nozzleTarget">Nozzle / 0&deg;</div>
+        </div>
+      </div>
+      <div class="col-3">
+        <div class="stat-box">
+          <div class="stat-val" id="bedTemp">0&deg;</div>
+          <div class="stat-lbl" id="bedTarget">Bed / 0&deg;</div>
+        </div>
+      </div>
+      <div class="col-3">
+        <div class="stat-box">
+          <div class="stat-val" id="chamberTemp">0&deg;</div>
+          <div class="stat-lbl">Chamber</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Print Controls</div>
+    <div class="row">
+      <div class="col-3"><button class="btn-pause" onclick="sendCmd({command:'pause'})">Pause</button></div>
+      <div class="col-3"><button class="btn-resume" onclick="sendCmd({command:'resume'})">Resume</button></div>
+      <div class="col-3"><button class="btn-stop" onclick="confirmStop()">Stop</button></div>
+    </div>
+    <div class="row" style="margin-top:4px;">
+      <div class="col-2"><button id="lightBtn" onclick="toggleLight()">Light: --</button></div>
+      <div class="col-2"><button onclick="sendCmd({command:'refresh'})">Refresh Status</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Speed Profile</div>
+    <div class="row">
+      <div class="col-2"><button id="spd1" class="btn-small" onclick="sendCmd({command:'speed',level:'1'})">Silent (50%)</button></div>
+      <div class="col-2"><button id="spd2" class="btn-small" onclick="sendCmd({command:'speed',level:'2'})">Standard (100%)</button></div>
+      <div class="col-2"><button id="spd3" class="btn-small" onclick="sendCmd({command:'speed',level:'3'})">Sport (124%)</button></div>
+      <div class="col-2"><button id="spd4" class="btn-small" onclick="sendCmd({command:'speed',level:'4'})">Ludicrous (166%)</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Quick Pre-Heat / Cooldown</div>
+    <div class="row">
+      <div class="col-3"><button class="btn-small" onclick="preheat(220,65)">PLA (220/65)</button></div>
+      <div class="col-3"><button class="btn-small" onclick="preheat(250,75)">PETG (250/75)</button></div>
+      <div class="col-3"><button class="btn-small" onclick="preheat(0,0)">Cooldown (0/0)</button></div>
+    </div>
+  </div>
+
+  <div class="card" id="amsCard" style="display:none;">
+    <div class="card-title">Loaded Filament</div>
+    <div id="amsList"></div>
+  </div>
+
+  <script>
+    var currentLight = "off";
+
+    function xhrPost(url, body, cb) {
+      var x = new XMLHttpRequest();
+      x.open("POST", url, true);
+      x.setRequestHeader("Content-Type", "application/json");
+      x.onreadystatechange = function() {
+        if (x.readyState === 4 && cb) cb(x.status, x.responseText);
+      };
+      x.send(JSON.stringify(body || {}));
+    }
+
+    function sendCmd(payload) {
+      xhrPost("/api/command", payload, function() {
+        setTimeout(pollStatus, 500);
+      });
+    }
+
+    function confirmStop() {
+      if (confirm("Stop the current print? This cannot be undone.")) {
+        sendCmd({ command: "stop" });
+      }
+    }
+
+    function toggleLight() {
+      var nextMode = (currentLight === "on") ? "off" : "on";
+      sendCmd({ command: "light", mode: nextMode });
+    }
+
+    function preheat(nozzle, bed) {
+      sendCmd({ command: "temp", target: "nozzle", value: nozzle });
+      sendCmd({ command: "temp", target: "bed", value: bed });
+    }
+
+    function clearAlerts() {
+      xhrPost("/api/alerts/clear", {}, function() {
+        pollStatus();
+      });
+    }
+
+    function fmtMins(m) {
+      m = parseInt(m || 0, 10);
+      if (m <= 0) return "0m";
+      var h = Math.floor(m / 60);
+      var rem = m % 60;
+      return h > 0 ? (h + "h " + rem + "m") : (rem + "m");
+    }
+
+    function pollStatus() {
+      var x = new XMLHttpRequest();
+      x.open("GET", "/api/status", true);
+      x.onreadystatechange = function() {
+        if (x.readyState !== 4 || x.status !== 200) return;
+        var d = JSON.parse(x.responseText);
+
+        document.getElementById("printerName").innerHTML = d.printer_name || "Bambu P1S";
+        var connTxt = d.mqtt_connected ? "Cloud MQTT Connected" : "Reconnecting to Cloud...";
+        if (d.last_update_sec !== null) connTxt += " (" + d.last_update_sec + "s ago)";
+        document.getElementById("connInfo").innerHTML = connTxt;
+
+        var camCard = document.getElementById("camCard");
+        if (d.camera_available) {
+          camCard.style.display = "block";
+          document.getElementById("camImg").src = "/api/camera.jpg?t=" + new Date().getTime();
+        } else {
+          camCard.style.display = "none";
+        }
+
+        var st = d.gcode_state || "UNKNOWN";
+        var badge = document.getElementById("stateBadge");
+        badge.innerHTML = st;
+        badge.className = "badge badge-" + st;
+
+        document.getElementById("jobName").innerHTML = d.subtask_name || "No active print";
+        var pct = d.mc_percent || 0;
+        document.getElementById("progBar").style.width = pct + "%";
+        document.getElementById("progText").innerHTML =
+          pct + "% &bull; Layer " + (d.layer_num || 0) + " / " + (d.total_layer_num || 0) +
+          " &bull; " + fmtMins(d.mc_remaining_time) + " left";
+
+        document.getElementById("nozzleTemp").innerHTML = d.nozzle_temper + "&deg;";
+        document.getElementById("nozzleTarget").innerHTML = "Nozzle / " + d.nozzle_target_temper + "&deg;";
+        document.getElementById("bedTemp").innerHTML = d.bed_temper + "&deg;";
+        document.getElementById("bedTarget").innerHTML = "Bed / " + d.bed_target_temper + "&deg;";
+        document.getElementById("chamberTemp").innerHTML = d.chamber_temper + "&deg;";
+
+        currentLight = d.chamber_light || "off";
+        var lb = document.getElementById("lightBtn");
+        lb.innerHTML = "Light: " + currentLight.toUpperCase();
+        lb.className = (currentLight === "on") ? "btn-active" : "";
+
+        for (var i = 1; i <= 4; i++) {
+          var sb = document.getElementById("spd" + i);
+          sb.className = "btn-small" + (String(d.spd_lvl) === String(i) ? " btn-active" : "");
+        }
+
+        var alertBox = document.getElementById("alertBox");
+        var alertList = document.getElementById("alertList");
+        if (d.alerts && d.alerts.length > 0) {
+          var html = "";
+          for (var j = 0; j < d.alerts.length; j++) {
+            var a = d.alerts[j];
+            html += '<div class="alert-item"><strong>' + a.time + '</strong> &mdash; ' + a.title + ': ' + a.message + '</div>';
+          }
+          alertList.innerHTML = html;
+          alertBox.style.display = "block";
+        } else {
+          alertBox.style.display = "none";
+        }
+
+        var amsCard = document.getElementById("amsCard");
+        var amsList = document.getElementById("amsList");
+        if (d.ams_trays && d.ams_trays.length > 0) {
+          var thtml = "";
+          for (var k = 0; k < d.ams_trays.length; k++) {
+            var t = d.ams_trays[k];
+            thtml += '<span class="tray-pill"><span class="swatch" style="background:' + t.color + '"></span>' +
+                     t.slot + ': ' + t.type + '</span>';
+          }
+          amsList.innerHTML = thtml;
+          amsCard.style.display = "block";
+        } else {
+          amsCard.style.display = "none";
+        }
+      };
+      x.send();
+    }
+
+    setInterval(pollStatus, 2000);
+    pollStatus();
+  </script>
+</body>
+</html>

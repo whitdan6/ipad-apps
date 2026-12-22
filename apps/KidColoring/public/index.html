@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Coloring</title>
+<style>
+* { margin:0; padding:0; -webkit-box-sizing:border-box; box-sizing:border-box; -webkit-tap-highlight-color:rgba(0,0,0,0); }
+html, body {
+  width:100%; height:100%; overflow:hidden;
+  background:#1b3a5f;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-user-select:none; user-select:none;
+}
+#app {
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-box-orient:vertical; -webkit-flex-direction:column; flex-direction:column;
+  width:100%; height:100%;
+}
+.screen { display:none; width:100%; height:100%;
+  -webkit-box-orient:vertical; -webkit-flex-direction:column; flex-direction:column;
+}
+.screen.on { display:-webkit-box; display:-webkit-flex; display:flex; }
+#home {
+  background:-webkit-linear-gradient(top, #7cb518 0%, #f4a261 40%, #e76f51 100%);
+  background:linear-gradient(to bottom, #7cb518 0%, #f4a261 40%, #e76f51 100%);
+  -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+  text-align:center; color:#fff; padding:16px; overflow:auto;
+}
+#home h1 { font-size:40px; font-weight:800; text-shadow:0 3px 0 rgba(0,0,0,0.2); margin-bottom:10px; }
+#home .prog {
+  font-size:18px; font-weight:800; margin-bottom:14px;
+  background:rgba(0,0,0,0.22); display:inline-block; padding:10px 16px; border-radius:18px;
+}
+.themePick {
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  width:92%; max-width:520px; margin:0 auto 16px;
+}
+.themePick button {
+  -webkit-box-flex:1; -webkit-flex:1; flex:1; border:0; min-height:88px;
+  padding:10px 6px; font-size:15px; font-weight:800;
+  background:rgba(255,255,255,0.28); color:#fff;
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-box-orient:vertical; -webkit-flex-direction:column; flex-direction:column;
+  -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+}
+.themePick button .ico { font-size:40px; line-height:1; margin-bottom:4px; }
+.themePick button:first-child { border-radius:20px 0 0 20px; }
+.themePick button:last-child { border-radius:0 20px 20px 0; }
+.themePick button.on { background:#fff; color:#1b3a5f; box-shadow:0 5px 0 rgba(0,0,0,0.15); }
+.homeGrid {
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-flex-wrap:wrap; flex-wrap:wrap;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+  width:94%; max-width:560px; margin:0 auto;
+}
+.bigbtn {
+  width:150px; height:140px; margin:8px;
+  border:0; border-radius:24px; padding:12px 8px;
+  font-size:16px; font-weight:800; color:#1b3a5f; background:#fff;
+  box-shadow:0 6px 0 rgba(0,0,0,0.18);
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-box-orient:vertical; -webkit-flex-direction:column; flex-direction:column;
+  -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+}
+.bigbtn .ico { font-size:52px; line-height:1; margin-bottom:8px; }
+.bigbtn .lbl { font-size:16px; line-height:1.1; }
+.bigbtn.alt { background:#ffe66d; }
+.bigbtn.dino { background:#b5e48c; }
+.bigbtn.maze { background:#90e0ef; }
+.bigbtn.fairy { background:#f7aef8; }
+#top {
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+  -webkit-flex-wrap:wrap; flex-wrap:wrap;
+  padding:8px; background:#2b5a88; color:#fff; min-height:64px;
+  -webkit-flex-shrink:0; flex-shrink:0;
+}
+#top h1 { display:none; }
+.btn {
+  border:0; border-radius:16px; padding:8px 10px; min-width:64px; min-height:64px;
+  font-size:12px; font-weight:800; background:#fff; color:#2b5a88; margin:4px;
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-box-orient:vertical; -webkit-flex-direction:column; flex-direction:column;
+  -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+}
+.btn .ico { font-size:26px; line-height:1; margin-bottom:2px; }
+.btn.secondary { background:#4f7cac; color:#fff; }
+.btn.active { outline:4px solid #ffd166; }
+.btn.ghost { background:rgba(255,255,255,0.22); color:#fff; }
+#meta { display:none; }
+#stageWrap {
+  -webkit-box-flex:1; -webkit-flex:1; flex:1;
+  position:relative; overflow:hidden;
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+  background:#ddd6c8;
+}
+#stageWrap.traceBg { background:#e8f4ff; }
+#stageWrap.mazeBg { background:#e9f5db; }
+canvas#c { background:#fff; border-radius:4px; }
+#fx { position:absolute; left:0; top:0; pointer-events:none; z-index:8; }
+#palette {
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-flex-wrap:wrap; flex-wrap:wrap;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+  padding:10px; background:#fff7ea; border-top:2px solid #e2d6c2;
+  max-height:26%; overflow:auto; -webkit-flex-shrink:0; flex-shrink:0;
+}
+.swatch { width:48px; height:48px; border-radius:24px; border:3px solid #333; margin:4px; padding:0; }
+.swatch.selected { border-color:#111; outline:4px solid #ffd166; }
+#chipBar {
+  display:none; padding:8px; background:#16385f; overflow:auto;
+  white-space:nowrap; -webkit-flex-shrink:0; flex-shrink:0;
+}
+#chipBar.on { display:block; }
+.chip {
+  display:inline-block; min-width:48px; height:48px; line-height:48px; text-align:center;
+  margin-right:6px; border-radius:12px; font-size:18px; font-weight:800;
+  background:#4f7cac; color:#fff; border:0; padding:0 10px;
+}
+.chip.locked { background:#2a4058; color:#8aa; }
+.chip.current { background:#ffd166; color:#1b3a5f; border:3px solid #fff; }
+.chip.done { background:#2a9d8f; }
+#gallery {
+  position:absolute; top:0; right:0; bottom:0; left:0;
+  background:rgba(20,30,50,0.92); z-index:5;
+  display:none; padding:16px; overflow:auto; color:#fff;
+}
+#gallery.open {
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-box-orient:vertical; -webkit-flex-direction:column; flex-direction:column;
+}
+#gallery h2 { margin:0 0 10px; font-size:28px; }
+#gallery h3 { margin:12px 0 8px; font-size:16px; color:#ffe66d; }
+.grid { display:-webkit-box; display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap; }
+.card {
+  width:160px; background:#fff; color:#222; border-radius:18px; padding:12px;
+  text-align:center; font-weight:800; margin:0 14px 14px 0; position:relative;
+  min-height:180px;
+}
+.card.locked { opacity:0.55; }
+.card .lock { position:absolute; top:8px; right:8px; font-size:18px; }
+.card canvas { width:130px; height:130px; display:block; margin:0 auto 8px; }
+#toast {
+  position:absolute; left:50%; bottom:24px; margin-left:-120px; width:240px; text-align:center;
+  background:rgba(0,0,0,0.78); color:#fff; padding:10px 12px; border-radius:20px;
+  font-weight:700; display:none; z-index:9;
+}
+#celebrate {
+  position:absolute; left:0; top:0; right:0; bottom:0; z-index:10;
+  display:none; pointer-events:none;
+  -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+  -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center;
+}
+#celebrate.on { display:-webkit-box; display:-webkit-flex; display:flex; pointer-events:auto; }
+#celebrate .panel {
+  background:rgba(255,255,255,0.96); color:#1b3a5f; border-radius:24px;
+  padding:26px 28px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.35); max-width:88%;
+}
+#celebrate h2 { font-size:32px; margin-bottom:8px; }
+#celebrate p { font-size:17px; margin-bottom:14px; }
+#hint {
+  position:absolute; left:12px; top:12px; z-index:4;
+  background:rgba(27,58,95,0.85); color:#fff; padding:8px 12px; border-radius:12px;
+  font-size:14px; font-weight:700; display:none; max-width:70%;
+}
+#hint.on { display:block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="home" class="screen on">
+    <h1>Kids Studio</h1>
+    <div class="themePick">
+      <button type="button" id="themeDino" class="on"><span class="ico">🦖</span><span>Dinos</span></button>
+      <button type="button" id="themeFairy"><span class="ico">🦄</span><span>Fairies</span></button>
+    </div>
+    <div class="prog" id="homeProg">★ 0</div>
+    <div class="homeGrid">
+      <button class="bigbtn" id="goTrace" type="button"><span class="ico">✏️</span><span class="lbl">Trace</span></button>
+      <button class="bigbtn maze" id="goMaze" type="button"><span class="ico">🦕</span><span class="lbl">Mazes</span></button>
+      <button class="bigbtn alt" id="goColor" type="button"><span class="ico">🎨</span><span class="lbl">Color</span></button>
+    </div>
+  </div>
+
+  <div id="play" class="screen">
+    <div id="top">
+      <button class="btn ghost" id="btnHome" type="button"><span class="ico">🏠</span><span>Home</span></button>
+      <h1 id="title">Coloring</h1>
+      <button class="btn secondary" id="btnPages" type="button"><span class="ico">📚</span><span>Pages</span></button>
+      <button class="btn secondary" id="btnFill" type="button"><span class="ico">🪣</span><span>Fill</span></button>
+      <button class="btn secondary" id="btnDraw" type="button"><span class="ico">🖍️</span><span>Draw</span></button>
+      <button class="btn secondary" id="btnUndo" type="button"><span class="ico">↩️</span><span>Undo</span></button>
+      <button class="btn secondary" id="btnClear" type="button"><span class="ico">🧹</span><span>Clear</span></button>
+      <button class="btn secondary" id="btnDone" type="button"><span class="ico">⭐</span><span>Done</span></button>
+      <div id="meta"></div>
+    </div>
+    <div id="chipBar"></div>
+    <div id="stageWrap">
+      <div id="hint"></div>
+      <canvas id="c" width="900" height="700"></canvas>
+      <canvas id="fx" width="900" height="700"></canvas>
+      <div id="gallery">
+        <h2>🎨 Pick one!</h2>
+        <div id="galleryBody"></div>
+      </div>
+      <div id="toast"></div>
+      <div id="celebrate">
+        <div class="panel">
+          <h2 id="celeTitle">Awesome!</h2>
+          <p id="celeMsg">You earned a star!</p>
+          <button class="bigbtn" id="celeOk" type="button" style="width:200px;padding:14px;">Next!</button>
+        </div>
+      </div>
+    </div>
+    <div id="palette"></div>
+  </div>
+</div>
+<script>
+(function () {
+  /* ES5 — iPad2 / iOS 9.3.5 UIWebView */
+  var W = 900, H = 700;
+  var COLORS = [
+    '#e63946', '#f4a261', '#e9c46a', '#2a9d8f', '#457b9d', '#1d3557',
+    '#9b5de5', '#f15bb5', '#00bbf9', '#00f5d4', '#8ac926', '#ff595e',
+    '#ffffff', '#bbbbbb', '#6c757d', '#212529', '#a98467', '#cad2c5'
+  ];
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var fx = document.getElementById('fx');
+  var fctx = fx.getContext('2d');
+
+  var mode = 'fill';
+  var activity = 'home'; /* home | color | trace | maze */
+  var color = COLORS[0];
+  var undoStack = [];
+  var drawing = false;
+  var lastX = 0, lastY = 0;
+  var pageIndex = 0;
+  var pageIsReward = false; /* theme unlock sheet */
+  var letterIndex = 0;
+  var mazeIndex = 0;
+  var strokeIndex = 0;
+  var strokeProgress = [];
+  var currentStrokePts = [];
+  var doneInk = [];
+  var particles = [];
+  var fxTimer = null;
+  var audioCtx = null;
+  var mazePath = [];
+  var mazeProgress = [];
+
+  /* progression — persisted */
+  var state = {
+    stars: 0,
+    unlockedLetter: 0,
+    unlockedMaze: 0,
+    unlockedDinos: 0,
+    unlockedFairies: 0,
+    finishedDinos: {},
+    finishedFairies: {},
+    finishedBasics: {},
+    finishedMazes: {},
+    pendingDino: true,
+    pendingFairy: true,
+    theme: 'dino' /* dino | fairy */
+  };
+
+  try {
+    var raw = localStorage.getItem('kidstudio_v2');
+    if (!raw) raw = localStorage.getItem('kidstudio_v1');
+    if (raw) {
+      var o = JSON.parse(raw);
+      if (o.stars) state.stars = o.stars | 0;
+      if (typeof o.unlockedLetter === 'number') state.unlockedLetter = o.unlockedLetter | 0;
+      else if (typeof o.unlocked === 'number') state.unlockedLetter = o.unlocked | 0;
+      if (typeof o.unlockedMaze === 'number') state.unlockedMaze = o.unlockedMaze | 0;
+      if (typeof o.unlockedDinos === 'number') state.unlockedDinos = o.unlockedDinos | 0;
+      if (typeof o.unlockedFairies === 'number') state.unlockedFairies = o.unlockedFairies | 0;
+      if (o.finishedDinos) state.finishedDinos = o.finishedDinos;
+      if (o.finishedFairies) state.finishedFairies = o.finishedFairies;
+      if (o.finishedBasics) state.finishedBasics = o.finishedBasics;
+      if (o.finishedMazes) state.finishedMazes = o.finishedMazes;
+      if (typeof o.pendingDino === 'boolean') state.pendingDino = o.pendingDino;
+      if (typeof o.pendingFairy === 'boolean') state.pendingFairy = o.pendingFairy;
+      if (o.theme === 'fairy' || o.theme === 'dino') state.theme = o.theme;
+    }
+  } catch (e) {}
+
+  function save() {
+    try { localStorage.setItem('kidstudio_v2', JSON.stringify(state)); } catch (e) {}
+  }
+
+  function rewardSheets() { return state.theme === 'fairy' ? FAIRIES : DINOS; }
+  function rewardUnlockedCount() { return state.theme === 'fairy' ? state.unlockedFairies : state.unlockedDinos; }
+  function rewardPending() { return state.theme === 'fairy' ? state.pendingFairy : state.pendingDino; }
+  function setRewardPending(v) {
+    if (state.theme === 'fairy') state.pendingFairy = v; else state.pendingDino = v;
+  }
+  function bumpRewardUnlocked() {
+    if (state.theme === 'fairy') state.unlockedFairies += 1; else state.unlockedDinos += 1;
+  }
+  function markRewardFinished(idx) {
+    if (state.theme === 'fairy') state.finishedFairies[idx] = 1; else state.finishedDinos[idx] = 1;
+  }
+  function applyThemeChrome() {
+    var dinoOn = state.theme === 'dino';
+    document.getElementById('themeDino').className = dinoOn ? 'on' : '';
+    document.getElementById('themeFairy').className = dinoOn ? '' : 'on';
+    document.getElementById('goMaze').className = dinoOn ? 'bigbtn maze' : 'bigbtn fairy';
+    document.getElementById('goMaze').innerHTML = dinoOn
+      ? '<span class="ico">🦕</span><span class="lbl">Mazes</span>'
+      : '<span class="ico">✨</span><span class="lbl">Mazes</span>';
+    var home = document.getElementById('home');
+    if (dinoOn) home.style.background = '';
+    else home.style.background = '-webkit-linear-gradient(top, #c77dff 0%, #ff99c8 45%, #7bdff2 100%)';
+  }
+
+  if (!CanvasRenderingContext2D.prototype.ellipse) {
+    CanvasRenderingContext2D.prototype.ellipse = function (x, y, rx, ry, rot, s, e) {
+      this.save(); this.translate(x, y); this.rotate(rot || 0); this.scale(rx, ry);
+      this.arc(0, 0, 1, s, e, false); this.restore();
+    };
+  }
+  function raf(fn) {
+    if (window.requestAnimationFrame) return window.requestAnimationFrame(fn);
+    return setTimeout(fn, 33);
+  }
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg; el.style.display = 'block';
+    setTimeout(function () { el.style.display = 'none'; }, 1400);
+  }
+  function updateHomeProg() {
+    applyThemeChrome();
+    var sheets = rewardSheets();
+    var badge = state.theme === 'fairy' ? '🦄' : '🦖';
+    document.getElementById('homeProg').textContent =
+      '⭐ ' + state.stars + '   ' + badge + ' ' + rewardUnlockedCount() + '/' + sheets.length;
+  }
+
+  function beep(ok) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = ok ? 660 : 180; g.gain.value = 0.08;
+      o.connect(g); g.connect(audioCtx.destination); o.start(0);
+      setTimeout(function () { try { o.stop(0); } catch (e) {} }, ok ? 160 : 220);
+      if (ok) setTimeout(function () {
+        try {
+          var o2 = audioCtx.createOscillator(); var g2 = audioCtx.createGain();
+          o2.frequency.value = 880; g2.gain.value = 0.07;
+          o2.connect(g2); g2.connect(audioCtx.destination); o2.start(0);
+          setTimeout(function () { try { o2.stop(0); } catch (e) {} }, 180);
+        } catch (e) {}
+      }, 140);
+    } catch (e) {}
+  }
+
+  function burst(x, y, n, kind) {
+    var i, a, sp, cols = ['#ffd166', '#ff6b6b', '#4ecdc4', '#ffe66d', '#9b5de5', '#00bbf9', '#7cb518', '#ffffff'];
+    for (i = 0; i < n; i++) {
+      a = Math.random() * Math.PI * 2;
+      sp = 2 + Math.random() * (kind === 'firework' ? 7 : 4);
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === 'star' ? 2 : 0),
+        life: 40 + ((Math.random() * 30) | 0), color: cols[(Math.random() * cols.length) | 0],
+        r: kind === 'star' ? 5 + Math.random() * 5 : 2 + Math.random() * 3, kind: kind || 'dot'
+      });
+    }
+  }
+  function drawStar(c2, x, y, r, color) {
+    var i, a, rr; c2.beginPath();
+    for (i = 0; i < 5; i++) {
+      a = -Math.PI / 2 + i * Math.PI * 2 / 5; rr = r;
+      if (i === 0) c2.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      else c2.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      a += Math.PI / 5; rr = r * 0.45;
+      c2.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    c2.closePath(); c2.fillStyle = color; c2.fill();
+  }
+  function tickFx() {
+    var i, p; fctx.clearRect(0, 0, fx.width, fx.height);
+    for (i = particles.length - 1; i >= 0; i--) {
+      p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 1;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      fctx.globalAlpha = Math.max(0.1, p.life / 50);
+      if (p.kind === 'star') drawStar(fctx, p.x, p.y, p.r, p.color);
+      else { fctx.beginPath(); fctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); fctx.fillStyle = p.color; fctx.fill(); }
+    }
+    fctx.globalAlpha = 1;
+    if (particles.length) fxTimer = raf(tickFx); else fxTimer = null;
+  }
+  function ensureFx() { if (!fxTimer) fxTimer = raf(tickFx); }
+  function fireworksShow() {
+    var i, x, y; fitFx();
+    for (i = 0; i < 6; i++) {
+      x = 80 + Math.random() * (W - 160); y = 80 + Math.random() * (H * 0.45);
+      burst(x, y, 28, 'firework'); burst(x, y, 10, 'star');
+    }
+    setTimeout(function () {
+      burst(W * 0.3, H * 0.35, 36, 'firework'); burst(W * 0.7, H * 0.3, 36, 'firework');
+      burst(W * 0.5, H * 0.25, 18, 'star'); ensureFx();
+    }, 280);
+    ensureFx();
+  }
+
+  function celebrate(title, msg, thenFn) {
+    state.stars += 1; save(); updateHomeProg();
+    beep(true); fireworksShow();
+    document.getElementById('celeTitle').textContent = title;
+    document.getElementById('celeMsg').textContent = msg + '  ★' + state.stars;
+    document.getElementById('celebrate').className = 'on';
+    document.getElementById('celeOk').onclick = function () {
+      document.getElementById('celebrate').className = '';
+      particles = []; fctx.clearRect(0, 0, fx.width, fx.height);
+      if (thenFn) thenFn();
+    };
+  }
+
+  /* ---- Unlock helpers (theme-aware) ---- */
+  function tryUnlockReward(reason) {
+    var sheets = rewardSheets();
+    if (!rewardPending()) return null;
+    if (rewardUnlockedCount() >= sheets.length) return null;
+    var idx = rewardUnlockedCount();
+    bumpRewardUnlocked();
+    setRewardPending(false);
+    save(); updateHomeProg();
+    return { idx: idx, name: sheets[idx].name, reason: reason };
+  }
+
+  function afterActivityWin(kind, detail) {
+    var unlocked = tryUnlockReward(kind);
+    var noun = state.theme === 'fairy' ? 'unicorn/fairy' : 'dino';
+    var title, msg, thenFn = null;
+    if (kind === 'letter') {
+      title = 'Letter ' + detail + '!';
+      msg = unlocked ? ('Unlocked: ' + unlocked.name + '!') : 'Great tracing!';
+      thenFn = function () {
+        if (letterIndex < LETTERS.length - 1 && letterIndex + 1 <= state.unlockedLetter) startLetter(letterIndex + 1);
+        else buildChipBar();
+      };
+    } else if (kind === 'maze') {
+      title = 'Maze clear!';
+      msg = unlocked ? ('Unlocked: ' + unlocked.name + '!') : 'You followed the path!';
+      thenFn = function () {
+        if (mazeIndex < state.unlockedMaze) startMaze(mazeIndex + 1);
+        else if (mazeIndex < MAZES.length - 1 && mazeIndex < state.unlockedMaze) startMaze(mazeIndex + 1);
+        else buildChipBar();
+      };
+    } else if (kind === 'basic') {
+      title = 'Picture done!';
+      msg = unlocked ? ('Unlocked: ' + unlocked.name + '!') : 'Beautiful colors!';
+    } else if (kind === 'reward') {
+      title = (state.theme === 'fairy' ? 'Magic colored!' : 'Dino colored!');
+      setRewardPending(true);
+      if (state.unlockedMaze < MAZES.length - 1) state.unlockedMaze += 1;
+      save(); updateHomeProg();
+      msg = 'New maze unlocked! Trace or maze again to earn another ' + noun + '.';
+      unlocked = { name: 'next maze' };
+    }
+    if (unlocked && kind !== 'reward') fireworksShow();
+    celebrate(title, msg, thenFn);
+  }
+
+  function pushUndo() {
+    try {
+      undoStack.push(ctx.getImageData(0, 0, W, H));
+      if (undoStack.length > 8) undoStack.shift();
+    } catch (err) {}
+  }
+  function fitCanvas() {
+    var wrap = document.getElementById('stageWrap');
+    var aw = wrap.clientWidth - 16, ah = wrap.clientHeight - 16;
+    if (aw < 50 || ah < 50) return;
+    var scale = Math.min(aw / W, ah / H);
+    canvas.style.width = Math.floor(W * scale) + 'px';
+    canvas.style.height = Math.floor(H * scale) + 'px';
+    fitFx();
+  }
+  function fitFx() {
+    var r = canvas.getBoundingClientRect();
+    var wrap = document.getElementById('stageWrap').getBoundingClientRect();
+    fx.width = W; fx.height = H;
+    fx.style.width = canvas.style.width; fx.style.height = canvas.style.height;
+    fx.style.left = (r.left - wrap.left) + 'px'; fx.style.top = (r.top - wrap.top) + 'px';
+    fx.style.position = 'absolute';
+  }
+  function clearWhite() { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+  function strokeSetup() {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111'; ctx.fillStyle = '#111'; ctx.lineWidth = 7;
+  }
+
+  /* ---- Basic coloring pages ---- */
+  function drawFish() {
+    clearWhite(); strokeSetup();
+    ctx.beginPath(); ctx.ellipse(420, 350, 180, 100, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(600, 350); ctx.lineTo(720, 280); ctx.lineTo(720, 420); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(340, 330, 12, 0, Math.PI * 2); ctx.stroke();
+  }
+  function drawCat() {
+    clearWhite(); strokeSetup();
+    ctx.beginPath(); ctx.arc(450, 320, 110, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(360, 250); ctx.lineTo(380, 140); ctx.lineTo(430, 230); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(540, 250); ctx.lineTo(520, 140); ctx.lineTo(470, 230); ctx.stroke();
+    ctx.beginPath(); ctx.arc(410, 300, 12, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(490, 300, 12, 0, Math.PI * 2); ctx.stroke();
+  }
+  function drawCar() {
+    clearWhite(); strokeSetup();
+    ctx.beginPath();
+    ctx.moveTo(120, 420); ctx.lineTo(160, 330); ctx.lineTo(300, 310); ctx.lineTo(380, 230);
+    ctx.lineTo(560, 230); ctx.lineTo(640, 310); ctx.lineTo(760, 330); ctx.lineTo(780, 420); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(280, 420, 50, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(620, 420, 50, 0, Math.PI * 2); ctx.stroke();
+  }
+  function drawHouse() {
+    clearWhite(); strokeSetup();
+    ctx.beginPath(); ctx.rect(220, 320, 420, 280); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(200, 320); ctx.lineTo(430, 140); ctx.lineTo(660, 320); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.rect(390, 420, 80, 180); ctx.stroke();
+  }
+  function drawFlower() {
+    clearWhite(); strokeSetup();
+    var cx = 450, cy = 280, i, a;
+    for (i = 0; i < 6; i++) {
+      a = (i / 6) * Math.PI * 2;
+      ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * 85, cy + Math.sin(a) * 85, 50, 32, a, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, 46, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy + 46); ctx.lineTo(cx, 620); ctx.stroke();
+  }
+  function drawRocket() {
+    clearWhite(); strokeSetup();
+    ctx.beginPath();
+    ctx.moveTo(450, 80); ctx.lineTo(360, 240); ctx.lineTo(360, 480); ctx.lineTo(540, 480); ctx.lineTo(540, 240);
+    ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(450, 300, 36, 0, Math.PI * 2); ctx.stroke();
+  }
+  function drawButterfly() {
+    clearWhite(); strokeSetup();
+    ctx.beginPath(); ctx.ellipse(330, 300, 100, 140, -0.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(570, 300, 100, 140, 0.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(450, 180); ctx.lineTo(450, 520); ctx.stroke();
+  }
+
+  var BASICS = [
+    { name: 'Fish', draw: drawFish },
+    { name: 'Cat', draw: drawCat },
+    { name: 'Car', draw: drawCar },
+    { name: 'House', draw: drawHouse },
+    { name: 'Flower', draw: drawFlower },
+    { name: 'Rocket', draw: drawRocket },
+    { name: 'Butterfly', draw: drawButterfly }
+  ];
+
+  /* ---- Reward sheets: bold closed outlines for flood-fill coloring ---- */
+  function poly(pts) {
+    var i; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath(); ctx.stroke();
+  }
+  function oval(x, y, rx, ry) {
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  function circ(x, y, r) { oval(x, y, r, r); }
+  function line(a, b) {
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+
+  function drawTrex() {
+    clearWhite(); strokeSetup();
+    /* body */
+    poly([[250,430],[310,320],[430,290],[520,250],[580,270],[560,330],[500,360],[540,430],[700,460],[720,520],[680,560],[240,560],[220,500]]);
+    /* belly */
+    oval(420, 470, 110, 55);
+    /* head plate */
+    poly([[520,250],[600,210],[660,230],[680,280],[640,310],[560,300]]);
+    circ(620, 255, 10); /* eye */
+    /* teeth bar */
+    poly([[660,280],[700,275],[705,295],[665,300]]);
+    /* arms */
+    poly([[480,340],[430,370],[450,390],[500,360]]);
+    poly([[500,350],[470,395],[490,405],[520,365]]);
+    /* legs */
+    poly([[340,540],[310,640],[360,640],[380,560]]);
+    poly([[460,545],[450,640],[510,640],[500,555]]);
+    /* tail tip ridges */
+    poly([[700,460],[780,430],[800,470],[720,500]]);
+  }
+  function drawStego() {
+    clearWhite(); strokeSetup();
+    poly([[150,470],[220,400],[360,370],[560,360],[720,400],[790,480],[740,540],[180,540]]);
+    oval(430, 470, 160, 45);
+    /* head */
+    poly([[150,470],[120,440],[140,400],[200,410],[220,450]]);
+    circ(145, 425, 7);
+    /* plates (closed) */
+    var plates = [[280,370],[350,360],[430,350],[510,355],[590,365],[660,385]];
+    var i, x, y;
+    for (i = 0; i < plates.length; i++) {
+      x = plates[i][0]; y = plates[i][1];
+      poly([[x - 28, y],[x, y - 95],[x + 28, y]]);
+    }
+    /* legs */
+    poly([[260,530],[240,640],[300,640],[310,540]]);
+    poly([[380,535],[370,640],[430,640],[435,540]]);
+    poly([[520,535],[515,640],[575,640],[580,540]]);
+    poly([[640,530],[645,640],[705,640],[690,535]]);
+    /* thagomizer */
+    poly([[790,480],[860,450],[870,490],[800,510]]);
+    poly([[800,500],[870,520],[860,555],[790,520]]);
+  }
+  function drawTrike() {
+    clearWhite(); strokeSetup();
+    oval(470, 430, 210, 115);
+    oval(470, 450, 120, 55);
+    /* frill */
+    oval(300, 300, 120, 95);
+    poly([[220,250],[250,180],[300,210],[340,170],[390,220],[430,185],[470,250]]);
+    /* horns */
+    poly([[250,290],[210,180],[240,175],[275,285]]);
+    poly([[300,275],[290,195],[320,195],[330,275]]);
+    poly([[360,310],[350,270],[375,268],[380,310]]);
+    /* beak */
+    poly([[200,350],[150,370],[170,400],[220,380]]);
+    circ(270, 330, 9);
+    /* legs */
+    poly([[360,530],[340,640],[400,640],[410,545]]);
+    poly([[520,530],[515,640],[575,640],[570,540]]);
+    /* tail */
+    poly([[670,430],[800,400],[820,450],[690,480]]);
+  }
+  function drawPtera() {
+    clearWhite(); strokeSetup();
+    /* body + head */
+    oval(450, 380, 55, 40);
+    poly([[400,370],[330,340],[300,300],[340,295],[390,340]]);
+    circ(360, 325, 7);
+    poly([[300,300],[250,280],[255,310],[305,320]]); /* beak */
+    /* crest */
+    poly([[340,300],[360,240],[390,295]]);
+    /* left wing */
+    poly([[400,360],[180,300],[80,360],[120,420],[220,390],[390,385]]);
+    poly([[250,340],[160,320],[140,360],[230,365]]);
+    /* right wing */
+    poly([[500,360],[720,300],[820,360],[780,420],[680,390],[510,385]]);
+    poly([[650,340],[740,320],[760,360],[670,365]]);
+    /* legs */
+    poly([[470,410],[500,500],[470,505],[450,420]]);
+    poly([[430,415],[400,500],[430,505],[455,420]]);
+  }
+  function drawBrach() {
+    clearWhite(); strokeSetup();
+    oval(520, 500, 200, 95);
+    oval(520, 515, 120, 45);
+    /* long neck */
+    poly([[360,470],[300,300],[260,180],[280,150],[340,160],[360,200],[400,330],[430,460]]);
+    oval(270, 155, 45, 32);
+    circ(250, 148, 7);
+    poly([[230,160],[190,170],[200,190],[245,175]]); /* snout */
+    /* legs */
+    poly([[400,580],[380,660],[440,660],[450,590]]);
+    poly([[500,585],[495,660],[555,660],[560,590]]);
+    poly([[600,580],[610,660],[670,660],[650,585]]);
+    poly([[680,560],[720,640],[770,630],[730,545]]);
+    /* tail */
+    poly([[700,500],[820,470],[860,510],[740,540]]);
+  }
+  function drawRaptor() {
+    clearWhite(); strokeSetup();
+    poly([[220,500],[280,360],[390,330],[470,250],[560,240],[610,280],[570,320],[500,340],[480,400],[620,410],[720,360],[760,390],[700,450],[560,490],[480,560],[320,570],[240,540]]);
+    oval(400, 470, 90, 40);
+    circ(545, 265, 8);
+    /* sickle claw foot */
+    poly([[300,560],[270,650],[320,650],[340,575]]);
+    poly([[420,555],[430,650],[485,650],[470,560]]);
+    poly([[450,650],[490,620],[510,640],[470,660]]);
+    /* arm */
+    poly([[470,360],[420,410],[445,425],[490,375]]);
+    /* snout teeth line */
+    poly([[560,240],[640,230],[650,260],[570,275]]);
+  }
+  function drawAnky() {
+    clearWhite(); strokeSetup();
+    oval(450, 420, 230, 105);
+    oval(450, 445, 140, 50);
+    /* armor bumps */
+    var i, x;
+    for (i = 0; i < 6; i++) {
+      x = 280 + i * 55;
+      circ(x, 360, 24);
+    }
+    for (i = 0; i < 5; i++) {
+      x = 310 + i * 55;
+      circ(x, 320, 18);
+    }
+    /* head */
+    oval(200, 410, 55, 42);
+    circ(175, 400, 7);
+    poly([[150,420],[110,430],[120,455],[165,440]]);
+    /* club tail */
+    poly([[670,430],[780,410],[820,450],[790,500],[700,480]]);
+    circ(800, 455, 38);
+    /* legs */
+    poly([[320,510],[300,640],[360,640],[370,525]]);
+    poly([[420,515],[415,640],[475,640],[480,520]]);
+    poly([[540,515],[545,640],[605,640],[600,520]]);
+    poly([[640,505],[660,630],[715,620],[690,500]]);
+  }
+  function drawSpino() {
+    clearWhite(); strokeSetup();
+    poly([[170,520],[230,390],[350,360],[430,290],[560,270],[640,320],[580,350],[540,400],[720,430],[770,500],[720,560],[200,560]]);
+    oval(420, 480, 130, 50);
+    circ(590, 295, 9);
+    poly([[640,320],[720,300],[730,335],[650,345]]);
+    /* sail spines closed */
+    var sail = [[360,360],[420,340],[480,330],[540,335],[590,350]];
+    var i, p;
+    for (i = 0; i < sail.length; i++) {
+      p = sail[i];
+      poly([[p[0] - 18, p[1]],[p[0], p[1] - 150],[p[0] + 18, p[1]]]);
+    }
+    /* sail membrane outline connecting tips */
+    ctx.beginPath();
+    ctx.moveTo(360, 210);
+    for (i = 1; i < sail.length; i++) ctx.lineTo(sail[i][0], sail[i][1] - 150);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(360, 360);
+    for (i = 1; i < sail.length; i++) ctx.lineTo(sail[i][0], sail[i][1]);
+    ctx.stroke();
+    poly([[300,545],[280,650],[340,650],[350,555]]);
+    poly([[430,545],[440,650],[500,650],[490,555]]);
+  }
+
+  var DINOS = [
+    { name: 'T-Rex', draw: drawTrex },
+    { name: 'Stego', draw: drawStego },
+    { name: 'Triceratops', draw: drawTrike },
+    { name: 'Pteranodon', draw: drawPtera },
+    { name: 'Brachiosaurus', draw: drawBrach },
+    { name: 'Raptor', draw: drawRaptor },
+    { name: 'Ankylosaurus', draw: drawAnky },
+    { name: 'Spinosaurus', draw: drawSpino }
+  ];
+
+  /* ---- Unicorn / fairy reward sheets ---- */
+  function drawUnicorn() {
+    clearWhite(); strokeSetup();
+    /* body */
+    oval(480, 430, 150, 90);
+    oval(480, 450, 90, 45);
+    /* neck + head */
+    poly([[360,400],[320,300],[300,240],[340,210],[400,230],[420,300],[400,380]]);
+    oval(330, 220, 48, 38);
+    circ(315, 210, 7);
+    /* horn */
+    poly([[330,185],[350,90],[370,185]]);
+    oval(350, 140, 8, 18);
+    /* mane locks */
+    poly([[360,200],[400,140],[430,190],[390,230]]);
+    poly([[380,220],[450,170],[470,230],[410,250]]);
+    poly([[400,250],[480,220],[490,280],[420,290]]);
+    /* ear */
+    poly([[360,195],[375,150],[395,200]]);
+    /* legs */
+    poly([[390,500],[370,640],[420,640],[430,515]]);
+    poly([[460,510],[455,640],[505,640],[510,515]]);
+    poly([[530,505],[540,640],[590,640],[585,510]]);
+    poly([[600,490],[630,620],[680,610],[650,480]]);
+    /* tail */
+    poly([[620,400],[720,340],[760,380],[700,430],[640,430]]);
+    poly([[700,360],[780,320],[800,370],[740,400]]);
+    /* snout */
+    poly([[285,230],[240,245],[250,270],[300,250]]);
+  }
+  function drawFairy() {
+    clearWhite(); strokeSetup();
+    /* head */
+    circ(450, 220, 55);
+    circ(430, 210, 8); circ(470, 210, 8);
+    oval(450, 235, 14, 8);
+    /* hair bun */
+    circ(450, 160, 28);
+    poly([[400,180],[360,150],[390,200]]);
+    poly([[500,180],[540,150],[510,200]]);
+    /* dress body */
+    poly([[400,275],[380,320],[340,520],[560,520],[520,320],[500,275]]);
+    oval(450, 360, 55, 70);
+    /* arms */
+    poly([[400,300],[320,360],[340,380],[415,330]]);
+    poly([[500,300],[580,360],[560,380],[485,330]]);
+    /* wand */
+    line([580,360],[700,250]);
+    poly([[700,250],[720,220],[740,250],[720,270]]);
+    /* wings */
+    poly([[380,300],[250,220],[180,300],[220,360],[320,340],[390,330]]);
+    poly([[300,280],[230,260],[210,310],[280,320]]);
+    poly([[520,300],[650,220],[720,300],[680,360],[580,340],[510,330]]);
+    poly([[600,280],[670,260],[690,310],[620,320]]);
+    /* feet */
+    oval(400, 540, 28, 14); oval(500, 540, 28, 14);
+  }
+  function drawPegasus() {
+    clearWhite(); strokeSetup();
+    oval(470, 430, 150, 85);
+    oval(470, 450, 85, 40);
+    poly([[350,390],[310,300],[290,240],[340,210],[400,235],[410,320],[390,380]]);
+    oval(325, 225, 45, 35);
+    circ(310, 215, 7);
+    poly([[305,195],[325,110],[345,195]]);
+    /* wings */
+    poly([[400,380],[280,300],[160,280],[120,340],[180,400],[300,390],[410,400]]);
+    poly([[250,330],[180,320],[160,360],[230,370]]);
+    poly([[540,380],[660,300],[780,280],[820,340],[760,400],[640,390],[530,400]]);
+    poly([[690,330],[760,320],[780,360],[710,370]]);
+    poly([[390,505],[375,640],[425,640],[435,515]]);
+    poly([[470,510],[470,640],[520,640],[520,515]]);
+    poly([[545,505],[560,640],[610,640],[600,510]]);
+    poly([[610,485],[650,610],[700,600],[660,475]]);
+    poly([[610,400],[720,360],[750,410],[640,440]]);
+  }
+  function drawDragonFairy() {
+    clearWhite(); strokeSetup();
+    /* cute mini dragon */
+    oval(450, 420, 130, 80);
+    oval(450, 440, 75, 40);
+    poly([[340,390],[280,320],[260,250],[310,230],[370,270],[380,350]]);
+    oval(300, 250, 42, 34);
+    circ(285, 242, 7);
+    poly([[260,245],[210,230],[215,260],[265,265]]);
+    poly([[300,220],[290,170],[330,175],[335,220]]);
+    poly([[330,215],[350,165],[375,210]]);
+    /* wings */
+    poly([[400,380],[300,300],[220,320],[250,390],[360,400]]);
+    poly([[500,380],[600,300],[680,320],[650,390],[540,400]]);
+    poly([[360,485],[345,620],[400,620],[410,500]]);
+    poly([[500,485],[510,620],[565,620],[550,500]]);
+    poly([[560,420],[680,390],[710,440],[590,460]]);
+    /* belly scales hint */
+    oval(450, 430, 40, 25); oval(450, 460, 35, 20);
+  }
+  function drawRainbowUnicorn() {
+    clearWhite(); strokeSetup();
+    oval(470, 440, 145, 85);
+    poly([[360,400],[330,310],[310,250],[355,215],[410,240],[415,330],[395,390]]);
+    oval(340, 230, 46, 36);
+    circ(325, 220, 7);
+    poly([[335,195],[355,95],[375,195]]);
+    /* rainbow mane bands as closed ribbons */
+    poly([[370,210],[430,150],[470,200],[420,250]]);
+    poly([[400,230],[480,160],[520,220],[450,270]]);
+    poly([[430,250],[530,190],[560,260],[470,290]]);
+    poly([[390,505],[375,640],[425,640],[435,515]]);
+    poly([[470,510],[470,640],[520,640],[520,515]]);
+    poly([[540,500],[560,640],[610,640],[595,505]]);
+    poly([[610,480],[650,615],[700,605],[660,470]]);
+    poly([[600,400],[700,330],[760,370],[720,430],[630,430]]);
+    /* rainbow arc prop */
+    ctx.beginPath(); ctx.arc(650, 200, 90, Math.PI, Math.PI * 2, false); ctx.stroke();
+    ctx.beginPath(); ctx.arc(650, 200, 70, Math.PI, Math.PI * 2, false); ctx.stroke();
+    ctx.beginPath(); ctx.arc(650, 200, 50, Math.PI, Math.PI * 2, false); ctx.stroke();
+  }
+  function drawFlowerFairy() {
+    clearWhite(); strokeSetup();
+    circ(450, 210, 50);
+    circ(432, 200, 7); circ(468, 200, 7);
+    oval(450, 225, 12, 7);
+    /* petal hair */
+    var i, a, x, y;
+    for (i = 0; i < 8; i++) {
+      a = -Math.PI / 2 + i * Math.PI / 4;
+      x = 450 + Math.cos(a) * 70; y = 200 + Math.sin(a) * 55;
+      oval(x, y, 22, 16);
+    }
+    poly([[410,260],[390,310],[350,500],[550,500],[510,310],[490,260]]);
+    oval(450, 360, 50, 65);
+    /* leaf wings */
+    poly([[390,300],[260,250],[200,320],[250,380],[360,340]]);
+    poly([[510,300],[640,250],[700,320],[650,380],[540,340]]);
+    poly([[400,300],[330,360],[350,380],[415,325]]);
+    poly([[500,300],[570,360],[550,380],[485,325]]);
+    oval(400, 520, 26, 12); oval(500, 520, 26, 12);
+    /* flower wand */
+    line([560,340],[680,240]);
+    circ(680, 230, 18);
+    for (i = 0; i < 5; i++) {
+      a = i * Math.PI * 2 / 5;
+      oval(680 + Math.cos(a) * 28, 230 + Math.sin(a) * 28, 10, 8);
+    }
+  }
+  function drawStarUnicorn() {
+    clearWhite(); strokeSetup();
+    oval(470, 435, 140, 82);
+    poly([[360,395],[325,305],[305,245],[350,210],[405,235],[410,325],[390,385]]);
+    oval(335, 225, 44, 34);
+    circ(320, 215, 7);
+    poly([[330,190],[348,100],[366,190]]);
+    /* star cheek */
+    poly([[360,240],[368,255],[384,255],[372,265],[376,280],[360,272],[344,280],[348,265],[336,255],[352,255]]);
+    poly([[385,505],[370,640],[420,640],[430,515]]);
+    poly([[465,510],[465,640],[515,640],[515,515]]);
+    poly([[535,500],[555,640],[605,640],[590,505]]);
+    poly([[605,480],[645,615],[695,605],[655,470]]);
+    poly([[600,395],[710,340],[750,390],[660,430]]);
+    /* big star prop */
+    poly([[700,180],[720,230],[775,230],[730,265],[745,320],[700,290],[655,320],[670,265],[625,230],[680,230]]);
+  }
+  function drawCastleFairy() {
+    clearWhite(); strokeSetup();
+    circ(300, 250, 48);
+    circ(285, 240, 7); circ(315, 240, 7);
+    oval(300, 262, 11, 6);
+    poly([[270,295],[255,340],[220,520],[380,520],[345,340],[330,295]]);
+    oval(300, 380, 42, 55);
+    /* wings */
+    poly([[250,320],[160,260],[100,320],[140,380],[230,360]]);
+    poly([[350,320],[440,260],[500,320],[460,380],[370,360]]);
+    /* castle */
+    poly([[520,520],[520,280],[560,280],[560,220],[600,180],[640,220],[640,280],[680,280],[680,220],[720,180],[760,220],[760,280],[800,280],[800,520]]);
+    /* doors/windows closed */
+    oval(660, 450, 35, 55);
+    circ(580, 340, 22); circ(740, 340, 22); circ(660, 320, 22);
+    /* towers tops */
+    poly([[560,220],[600,180],[640,220]]);
+    poly([[680,220],[720,180],[760,220]]);
+    poly([[260,520],[245,560],[280,560]]);
+    poly([[320,520],[340,560],[360,560]]);
+  }
+
+  var FAIRIES = [
+    { name: 'Unicorn', draw: drawUnicorn },
+    { name: 'Fairy', draw: drawFairy },
+    { name: 'Pegasus', draw: drawPegasus },
+    { name: 'Dragon Friend', draw: drawDragonFairy },
+    { name: 'Rainbow Unicorn', draw: drawRainbowUnicorn },
+    { name: 'Flower Fairy', draw: drawFlowerFairy },
+    { name: 'Star Unicorn', draw: drawStarUnicorn },
+    { name: 'Castle Fairy', draw: drawCastleFairy }
+  ];
+
+  /* ---- Letters (abbreviated reuse) ---- */
+  function resample(pts, step) {
+    var out = [pts[0]], i, dx, dy, dist, n, t, lx = pts[0].x, ly = pts[0].y;
+    for (i = 1; i < pts.length; i++) {
+      dx = pts[i].x - lx; dy = pts[i].y - ly; dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 1) continue;
+      n = Math.max(1, Math.floor(dist / step));
+      for (t = 1; t <= n; t++) out.push({ x: lx + dx * (t / n), y: ly + dy * (t / n) });
+      lx = pts[i].x; ly = pts[i].y;
+    }
+    return out;
+  }
+  var LETTERS = [
+    { ch: 'A', strokes: [[{x:300,y:520},{x:450,y:160},{x:600,y:520}],[{x:360,y:380},{x:540,y:380}]] },
+    { ch: 'B', strokes: [[{x:320,y:160},{x:320,y:520}],[{x:320,y:160},{x:500,y:160},{x:560,y:220},{x:500,y:300},{x:320,y:300}],[{x:320,y:300},{x:520,y:300},{x:580,y:380},{x:520,y:520},{x:320,y:520}]] },
+    { ch: 'C', strokes: [[{x:580,y:220},{x:500,y:160},{x:360,y:160},{x:280,y:260},{x:280,y:420},{x:360,y:520},{x:500,y:520},{x:580,y:460}]] },
+    { ch: 'D', strokes: [[{x:300,y:160},{x:300,y:520}],[{x:300,y:160},{x:480,y:160},{x:600,y:280},{x:600,y:400},{x:480,y:520},{x:300,y:520}]] },
+    { ch: 'E', strokes: [[{x:560,y:160},{x:300,y:160},{x:300,y:520},{x:560,y:520}],[{x:300,y:340},{x:500,y:340}]] },
+    { ch: 'F', strokes: [[{x:300,y:520},{x:300,y:160},{x:560,y:160}],[{x:300,y:340},{x:500,y:340}]] },
+    { ch: 'G', strokes: [[{x:580,y:220},{x:500,y:160},{x:360,y:160},{x:280,y:260},{x:280,y:420},{x:360,y:520},{x:520,y:520},{x:600,y:420},{x:600,y:360},{x:460,y:360}]] },
+    { ch: 'H', strokes: [[{x:300,y:160},{x:300,y:520}],[{x:580,y:160},{x:580,y:520}],[{x:300,y:340},{x:580,y:340}]] },
+    { ch: 'I', strokes: [[{x:340,y:160},{x:560,y:160}],[{x:450,y:160},{x:450,y:520}],[{x:340,y:520},{x:560,y:520}]] },
+    { ch: 'J', strokes: [[{x:360,y:160},{x:580,y:160}],[{x:520,y:160},{x:520,y:460},{x:450,y:540},{x:340,y:500}]] },
+    { ch: 'K', strokes: [[{x:300,y:160},{x:300,y:520}],[{x:560,y:160},{x:300,y:340}],[{x:300,y:340},{x:580,y:520}]] },
+    { ch: 'L', strokes: [[{x:320,y:160},{x:320,y:520},{x:580,y:520}]] },
+    { ch: 'M', strokes: [[{x:260,y:520},{x:260,y:160},{x:450,y:360},{x:640,y:160},{x:640,y:520}]] },
+    { ch: 'N', strokes: [[{x:300,y:520},{x:300,y:160},{x:580,y:520},{x:580,y:160}]] },
+    { ch: 'O', strokes: [[{x:450,y:160},{x:560,y:200},{x:620,y:340},{x:560,y:480},{x:450,y:520},{x:340,y:480},{x:280,y:340},{x:340,y:200},{x:450,y:160}]] },
+    { ch: 'P', strokes: [[{x:320,y:520},{x:320,y:160}],[{x:320,y:160},{x:520,y:160},{x:580,y:230},{x:520,y:320},{x:320,y:320}]] },
+    { ch: 'Q', strokes: [[{x:450,y:160},{x:560,y:200},{x:620,y:340},{x:560,y:480},{x:450,y:520},{x:340,y:480},{x:280,y:340},{x:340,y:200},{x:450,y:160}],[{x:500,y:420},{x:620,y:540}]] },
+    { ch: 'R', strokes: [[{x:320,y:520},{x:320,y:160}],[{x:320,y:160},{x:520,y:160},{x:580,y:230},{x:520,y:320},{x:320,y:320}],[{x:420,y:320},{x:580,y:520}]] },
+    { ch: 'S', strokes: [[{x:560,y:220},{x:500,y:160},{x:360,y:160},{x:300,y:220},{x:360,y:300},{x:540,y:360},{x:600,y:440},{x:540,y:520},{x:360,y:520},{x:300,y:460}]] },
+    { ch: 'T', strokes: [[{x:280,y:160},{x:620,y:160}],[{x:450,y:160},{x:450,y:520}]] },
+    { ch: 'U', strokes: [[{x:300,y:160},{x:300,y:420},{x:360,y:520},{x:540,y:520},{x:600,y:420},{x:600,y:160}]] },
+    { ch: 'V', strokes: [[{x:280,y:160},{x:450,y:520},{x:620,y:160}]] },
+    { ch: 'W', strokes: [[{x:240,y:160},{x:340,y:520},{x:450,y:280},{x:560,y:520},{x:660,y:160}]] },
+    { ch: 'X', strokes: [[{x:300,y:160},{x:600,y:520}],[{x:600,y:160},{x:300,y:520}]] },
+    { ch: 'Y', strokes: [[{x:300,y:160},{x:450,y:340}],[{x:600,y:160},{x:450,y:340},{x:450,y:520}]] },
+    { ch: 'Z', strokes: [[{x:300,y:160},{x:600,y:160},{x:300,y:520},{x:600,y:520}]] }
+  ];
+
+  function difficultyForLetter(idx) {
+    if (idx < 3) return { tol: 48, cover: 0.55, startTol: 70, maxOffFrac: 0.55, minPathLen: 80 };
+    if (idx < 8) return { tol: 36, cover: 0.68, startTol: 55, maxOffFrac: 0.40, minPathLen: 100 };
+    if (idx < 16) return { tol: 26, cover: 0.78, startTol: 42, maxOffFrac: 0.28, minPathLen: 120 };
+    return { tol: 18, cover: 0.85, startTol: 32, maxOffFrac: 0.20, minPathLen: 140 };
+  }
+  function difficultyForMaze(idx) {
+    if (idx < 2) return { tol: 42, cover: 0.60, startTol: 60, maxOffFrac: 0.45, minPathLen: 120 };
+    if (idx < 4) return { tol: 30, cover: 0.72, startTol: 48, maxOffFrac: 0.32, minPathLen: 160 };
+    if (idx < 6) return { tol: 22, cover: 0.80, startTol: 38, maxOffFrac: 0.24, minPathLen: 200 };
+    return { tol: 16, cover: 0.88, startTol: 28, maxOffFrac: 0.18, minPathLen: 240 };
+  }
+
+  function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+  function distToPolyline(p, pts) {
+    var best = 1e9, i, a, b, dx, dy, t, proj, d, len2;
+    for (i = 0; i < pts.length - 1; i++) {
+      a = pts[i]; b = pts[i + 1]; dx = b.x - a.x; dy = b.y - a.y; len2 = dx * dx + dy * dy;
+      t = len2 < 1 ? 0 : ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+      if (t < 0) t = 0; if (t > 1) t = 1;
+      proj = { x: a.x + t * dx, y: a.y + t * dy }; d = dist(p, proj);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  function pathLen(pts) {
+    var i, s = 0; for (i = 1; i < pts.length; i++) s += dist(pts[i - 1], pts[i]); return s;
+  }
+  function bboxDiag(pts) {
+    var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9, i;
+    for (i = 0; i < pts.length; i++) {
+      if (pts[i].x < minX) minX = pts[i].x; if (pts[i].y < minY) minY = pts[i].y;
+      if (pts[i].x > maxX) maxX = pts[i].x; if (pts[i].y > maxY) maxY = pts[i].y;
+    }
+    return Math.sqrt((maxX - minX) * (maxX - minX) + (maxY - minY) * (maxY - minY));
+  }
+
+  /* ---- Mazes: solution path + wall drawing ---- */
+  function mazeWallsRect(x, y, w, h) { ctx.strokeRect(x, y, w, h); }
+  function drawMazeFrame() {
+    ctx.strokeStyle = '#2d6a4f'; ctx.lineWidth = 14; ctx.lineCap = 'square';
+    ctx.strokeRect(40, 40, W - 80, H - 80);
+  }
+  var MAZES = [
+    {
+      name: 'Egg Hunt 1',
+      path: [{x:100,y:100},{x:100,y:350},{x:400,y:350},{x:400,y:550},{x:780,y:550}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(160, 40); ctx.lineTo(160, 280);
+        ctx.moveTo(40, 280); ctx.lineTo(340, 280);
+        ctx.moveTo(340, 280); ctx.lineTo(340, 480);
+        ctx.moveTo(340, 480); ctx.lineTo(700, 480);
+        ctx.moveTo(480, 480); ctx.lineTo(480, 200);
+        ctx.moveTo(480, 200); ctx.lineTo(800, 200);
+        ctx.stroke();
+      }
+    },
+    {
+      name: 'Bone Path 2',
+      path: [{x:100,y:600},{x:100,y:200},{x:300,y:200},{x:300,y:450},{x:550,y:450},{x:550,y:150},{x:780,y:150}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(160, 660); ctx.lineTo(160, 260);
+        ctx.moveTo(160, 260); ctx.lineTo(360, 260);
+        ctx.moveTo(240, 260); ctx.lineTo(240, 520);
+        ctx.moveTo(240, 520); ctx.lineTo(620, 520);
+        ctx.moveTo(480, 520); ctx.lineTo(480, 200);
+        ctx.moveTo(480, 200); ctx.lineTo(700, 200);
+        ctx.moveTo(700, 200); ctx.lineTo(700, 40);
+        ctx.stroke();
+      }
+    },
+    {
+      name: 'Nest Run 3',
+      path: [{x:120,y:120},{x:780,y:120},{x:780,y:300},{x:200,y:300},{x:200,y:500},{x:700,y:500},{x:700,y:620}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(40, 180); ctx.lineTo(720, 180);
+        ctx.moveTo(720, 180); ctx.lineTo(720, 360);
+        ctx.moveTo(720, 360); ctx.lineTo(140, 360);
+        ctx.moveTo(140, 360); ctx.lineTo(140, 560);
+        ctx.moveTo(140, 560); ctx.lineTo(760, 560);
+        ctx.moveTo(640, 560); ctx.lineTo(640, 660);
+        ctx.stroke();
+      }
+    },
+    {
+      name: 'Volcano 4',
+      path: [{x:450,y:620},{x:450,y:480},{x:200,y:480},{x:200,y:250},{x:450,y:250},{x:450,y:120},{x:700,y:120},{x:700,y:400},{x:500,y:400}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(390, 660); ctx.lineTo(390, 420);
+        ctx.moveTo(390, 540); ctx.lineTo(140, 540);
+        ctx.moveTo(140, 540); ctx.lineTo(140, 190);
+        ctx.moveTo(140, 190); ctx.lineTo(510, 190);
+        ctx.moveTo(510, 190); ctx.lineTo(510, 60);
+        ctx.moveTo(510, 190); ctx.lineTo(760, 190);
+        ctx.moveTo(760, 190); ctx.lineTo(760, 460);
+        ctx.moveTo(760, 460); ctx.lineTo(560, 460);
+        ctx.moveTo(560, 460); ctx.lineTo(560, 340);
+        ctx.stroke();
+      }
+    },
+    {
+      name: 'Swamp 5',
+      path: [{x:80,y:350},{x:220,y:350},{x:220,y:120},{x:450,y:120},{x:450,y:350},{x:650,y:350},{x:650,y:560},{x:820,y:560}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(160, 40); ctx.lineTo(160, 420);
+        ctx.moveTo(160, 280); ctx.lineTo(40, 280);
+        ctx.moveTo(160, 420); ctx.lineTo(520, 420);
+        ctx.moveTo(300, 420); ctx.lineTo(300, 180);
+        ctx.moveTo(300, 180); ctx.lineTo(560, 180);
+        ctx.moveTo(560, 180); ctx.lineTo(560, 420);
+        ctx.moveTo(560, 300); ctx.lineTo(720, 300);
+        ctx.moveTo(720, 300); ctx.lineTo(720, 620);
+        ctx.moveTo(720, 500); ctx.lineTo(860, 500);
+        ctx.stroke();
+      }
+    },
+    {
+      name: 'Canyon 6',
+      path: [{x:100,y:100},{x:100,y:600},{x:300,y:600},{x:300,y:200},{x:500,y:200},{x:500,y:600},{x:700,y:600},{x:700,y:100},{x:820,y:100}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(160, 40); ctx.lineTo(160, 540);
+        ctx.moveTo(160, 540); ctx.lineTo(360, 540);
+        ctx.moveTo(240, 540); ctx.lineTo(240, 140);
+        ctx.moveTo(240, 140); ctx.lineTo(560, 140);
+        ctx.moveTo(440, 140); ctx.lineTo(440, 540);
+        ctx.moveTo(440, 540); ctx.lineTo(640, 540);
+        ctx.moveTo(560, 540); ctx.lineTo(560, 140);
+        ctx.moveTo(560, 140); ctx.lineTo(760, 140);
+        ctx.moveTo(760, 140); ctx.lineTo(760, 40);
+        ctx.stroke();
+      }
+    },
+    {
+      name: 'Fossil 7',
+      path: [{x:120,y:600},{x:780,y:600},{x:780,y:450},{x:200,y:450},{x:200,y:300},{x:780,y:300},{x:780,y:150},{x:120,y:150}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(40, 540); ctx.lineTo(720, 540);
+        ctx.moveTo(720, 540); ctx.lineTo(720, 390);
+        ctx.moveTo(720, 390); ctx.lineTo(140, 390);
+        ctx.moveTo(140, 390); ctx.lineTo(140, 240);
+        ctx.moveTo(140, 240); ctx.lineTo(720, 240);
+        ctx.moveTo(720, 240); ctx.lineTo(720, 90);
+        ctx.moveTo(720, 90); ctx.lineTo(40, 90);
+        ctx.stroke();
+      }
+    },
+    {
+      name: 'Boss Nest 8',
+      path: [{x:100,y:100},{x:250,y:100},{x:250,y:250},{x:450,y:250},{x:450,y:100},{x:700,y:100},{x:700,y:350},{x:300,y:350},{x:300,y:550},{x:800,y:550}],
+      drawWalls: function () {
+        clearWhite(); drawMazeFrame();
+        ctx.beginPath();
+        ctx.moveTo(180, 40); ctx.lineTo(180, 180);
+        ctx.moveTo(180, 180); ctx.lineTo(320, 180);
+        ctx.moveTo(320, 180); ctx.lineTo(320, 320);
+        ctx.moveTo(320, 320); ctx.lineTo(520, 320);
+        ctx.moveTo(380, 320); ctx.lineTo(380, 40);
+        ctx.moveTo(520, 40); ctx.lineTo(520, 180);
+        ctx.moveTo(620, 40); ctx.lineTo(620, 420);
+        ctx.moveTo(620, 280); ctx.lineTo(220, 280);
+        ctx.moveTo(220, 280); ctx.lineTo(220, 620);
+        ctx.moveTo(220, 480); ctx.lineTo(860, 480);
+        ctx.stroke();
+      }
+    }
+  ];
+
+  function prepareLetter(idx) {
+    var Ltr = LETTERS[idx], i;
+    Ltr._paths = [];
+    for (i = 0; i < Ltr.strokes.length; i++) Ltr._paths.push(resample(Ltr.strokes[i], 12));
+  }
+
+  function redrawDoneInk() {
+    var i, j, path;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1d3557'; ctx.lineWidth = 14;
+    for (i = 0; i < doneInk.length; i++) {
+      path = doneInk[i]; if (!path.length) continue;
+      ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+      for (j = 1; j < path.length; j++) ctx.lineTo(path[j].x, path[j].y);
+      ctx.stroke();
+    }
+  }
+
+  function drawGuideLetter() {
+    var Ltr = LETTERS[letterIndex], i, j, path, diff = difficultyForLetter(letterIndex);
+    clearWhite();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#c5d4e8'; ctx.lineWidth = 18;
+    for (i = 0; i < Ltr._paths.length; i++) {
+      path = Ltr._paths[i]; ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+      for (j = 1; j < path.length; j++) ctx.lineTo(path[j].x, path[j].y); ctx.stroke();
+    }
+    path = Ltr._paths[strokeIndex];
+    ctx.strokeStyle = '#7eb6ff'; ctx.lineWidth = 20;
+    ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+    for (j = 1; j < path.length; j++) ctx.lineTo(path[j].x, path[j].y); ctx.stroke();
+    ctx.fillStyle = '#2a9d8f'; ctx.beginPath(); ctx.arc(path[0].x, path[0].y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(path[path.length - 1].x, path[path.length - 1].y, 12, 0, Math.PI * 2); ctx.fill();
+    redrawDoneInk();
+    document.getElementById('hint').className = 'on';
+    document.getElementById('hint').textContent =
+      'Letter ' + Ltr.ch + ' · stroke ' + (strokeIndex + 1) + '/' + Ltr._paths.length + ' · green→red';
+    document.getElementById('meta').textContent = 'tol ' + diff.tol + ' · ★' + state.stars + ' · ' + (state.theme === 'fairy' ? '🦄' : '🦖') + rewardUnlockedCount();
+  }
+
+  function drawGuideMaze() {
+    var M = MAZES[mazeIndex], diff = difficultyForMaze(mazeIndex), j;
+    M.drawWalls();
+    mazePath = resample(M.path, 10);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255, 210, 80, 0.85)'; ctx.lineWidth = Math.max(16, diff.tol);
+    ctx.beginPath(); ctx.moveTo(mazePath[0].x, mazePath[0].y);
+    for (j = 1; j < mazePath.length; j++) ctx.lineTo(mazePath[j].x, mazePath[j].y);
+    ctx.stroke();
+    ctx.fillStyle = '#2a9d8f'; ctx.beginPath(); ctx.arc(mazePath[0].x, mazePath[0].y, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(mazePath[mazePath.length - 1].x, mazePath[mazePath.length - 1].y, 16, 0, Math.PI * 2); ctx.fill();
+    /* tiny dino marker at end */
+    ctx.fillStyle = '#7cb518'; ctx.font = 'bold 28px Helvetica'; ctx.fillText('🦕', mazePath[mazePath.length - 1].x - 14, mazePath[mazePath.length - 1].y - 22);
+    document.getElementById('hint').className = 'on';
+    document.getElementById('hint').textContent = M.name + ' · stay on the gold path · no wild swipes!';
+    document.getElementById('meta').textContent = 'maze ' + (mazeIndex + 1) + '/' + MAZES.length + ' · tol ' + diff.tol;
+  }
+
+  function resetPathTracking(path) {
+    var i; strokeProgress = [];
+    for (i = 0; i < path.length; i++) strokeProgress.push(0);
+    currentStrokePts = [];
+  }
+  function coverage() {
+    var hit = 0, i;
+    for (i = 0; i < strokeProgress.length; i++) if (strokeProgress[i]) hit++;
+    return strokeProgress.length ? hit / strokeProgress.length : 0;
+  }
+  function markCoverage(p, tol, path) {
+    var i; for (i = 0; i < path.length; i++) if (dist(p, path[i]) <= tol) strokeProgress[i] = 1;
+  }
+
+  function evaluatePath(path, diff) {
+    var cov = coverage(), plen = pathLen(currentStrokePts), offCount = 0, i, d, offFrac;
+    var diag = bboxDiag(currentStrokePts), canvasDiag = Math.sqrt(W * W + H * H);
+    if (diag > canvasDiag * 0.72 && cov < diff.cover) return { ok: false, reason: 'Too big a swipe — follow the path' };
+    if (plen < diff.minPathLen) return { ok: false, reason: 'Trace more of the path' };
+    for (i = 0; i < currentStrokePts.length; i++) {
+      d = distToPolyline(currentStrokePts[i], path);
+      if (d > diff.tol) offCount++;
+    }
+    offFrac = currentStrokePts.length ? offCount / currentStrokePts.length : 1;
+    if (offFrac > diff.maxOffFrac) return { ok: false, reason: 'Stay closer to the path' };
+    if (cov < diff.cover) return { ok: false, reason: 'Follow more (' + Math.round(cov * 100) + '% / ' + Math.round(diff.cover * 100) + '%)' };
+    if (dist(currentStrokePts[currentStrokePts.length - 1], path[path.length - 1]) > diff.tol * 2.4) {
+      return { ok: false, reason: 'Finish at the red end' };
+    }
+    return { ok: true };
+  }
+
+  function startLetter(idx) {
+    if (idx > state.unlockedLetter) { toast('Locked — finish earlier letters'); beep(false); return; }
+    letterIndex = idx; strokeIndex = 0; doneInk = [];
+    prepareLetter(idx); resetPathTracking(LETTERS[idx]._paths[0]);
+    drawGuideLetter(); buildChipBar();
+  }
+  function startMaze(idx) {
+    if (idx > state.unlockedMaze) { toast('Locked — color a dino or clear earlier mazes'); beep(false); return; }
+    mazeIndex = idx; doneInk = [];
+    drawGuideMaze();
+    resetPathTracking(mazePath);
+    mazeProgress = strokeProgress;
+    buildChipBar();
+  }
+
+  function advanceLetterStroke() {
+    doneInk.push(currentStrokePts.slice(0));
+    if (strokeIndex < LETTERS[letterIndex]._paths.length - 1) {
+      strokeIndex++; resetPathTracking(LETTERS[letterIndex]._paths[strokeIndex]);
+      drawGuideLetter(); toast('Nice! Next stroke'); beep(true);
+      burst(W / 2, H / 3, 16, 'star'); ensureFx();
+      return;
+    }
+    if (letterIndex === state.unlockedLetter && state.unlockedLetter < LETTERS.length - 1) {
+      state.unlockedLetter = letterIndex + 1; save();
+    }
+    afterActivityWin('letter', LETTERS[letterIndex].ch);
+  }
+
+  function finishMaze() {
+    state.finishedMazes[mazeIndex] = 1;
+    if (mazeIndex === state.unlockedMaze && state.unlockedMaze < MAZES.length - 1) {
+      /* maze chain unlocks one ahead only via dino finish mostly; allow +0 here */
+    }
+    save();
+    afterActivityWin('maze', MAZES[mazeIndex].name);
+  }
+
+  /* flood fill */
+  function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    return [parseInt(hex.substring(0, 2), 16), parseInt(hex.substring(2, 4), 16), parseInt(hex.substring(4, 6), 16)];
+  }
+  function floodFill(x, y, fillHex) {
+    x = x | 0; y = y | 0;
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    var fill = hexToRgb(fillHex), img = ctx.getImageData(0, 0, W, H), data = img.data;
+    var i0 = (y * W + x) * 4, tr = data[i0], tg = data[i0 + 1], tb = data[i0 + 2];
+    if (tr < 45 && tg < 45 && tb < 45) return;
+    if (tr === fill[0] && tg === fill[1] && tb === fill[2]) return;
+    var visited = new Uint8Array(W * H), stackX = [x], stackY = [y], tol = 45, cx, cy, idx, key;
+    while (stackX.length) {
+      cx = stackX.pop(); cy = stackY.pop();
+      if (cx < 0 || cy < 0 || cx >= W || cy >= H) continue;
+      key = cy * W + cx; if (visited[key]) continue; idx = key * 4;
+      if (Math.abs(data[idx] - tr) > tol || Math.abs(data[idx + 1] - tg) > tol || Math.abs(data[idx + 2] - tb) > tol) continue;
+      if (data[idx] < 45 && data[idx + 1] < 45 && data[idx + 2] < 45) continue;
+      visited[key] = 1;
+      data[idx] = fill[0]; data[idx + 1] = fill[1]; data[idx + 2] = fill[2]; data[idx + 3] = 255;
+      stackX.push(cx + 1); stackY.push(cy); stackX.push(cx - 1); stackY.push(cy);
+      stackX.push(cx); stackY.push(cy + 1); stackX.push(cx); stackY.push(cy - 1);
+      if (stackX.length > W * H) break;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function eventPos(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || ev;
+    return { x: (t.clientX - rect.left) * (W / rect.width), y: (t.clientY - rect.top) * (H / rect.height) };
+  }
+
+  function activePath() {
+    if (activity === 'trace') return LETTERS[letterIndex]._paths[strokeIndex];
+    return mazePath;
+  }
+  function activeDiff() {
+    if (activity === 'trace') return difficultyForLetter(letterIndex);
+    return difficultyForMaze(mazeIndex);
+  }
+
+  function onDown(ev) {
+    if (ev.preventDefault) ev.preventDefault();
+    if (document.getElementById('celebrate').className.indexOf('on') >= 0) return;
+    var p = eventPos(ev);
+    if (activity === 'trace' || activity === 'maze') {
+      var path = activePath(), diff = activeDiff();
+      if (dist(p, path[0]) > diff.startTol) { toast('Start on the green dot'); beep(false); drawing = false; return; }
+      drawing = true; resetPathTracking(path); currentStrokePts = [p]; markCoverage(p, diff.tol, path);
+      lastX = p.x; lastY = p.y;
+      ctx.fillStyle = '#1d3557'; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    if (mode === 'fill') { pushUndo(); floodFill(p.x, p.y, color); return; }
+    drawing = true; lastX = p.x; lastY = p.y; pushUndo();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
+  }
+  function onMove(ev) {
+    if (!drawing) return;
+    if (ev.preventDefault) ev.preventDefault();
+    var p = eventPos(ev);
+    if (activity === 'trace' || activity === 'maze') {
+      var diff = activeDiff(), path = activePath(), dline = distToPolyline(p, path);
+      currentStrokePts.push(p); markCoverage(p, diff.tol, path);
+      ctx.strokeStyle = dline <= diff.tol * 1.35 ? '#1d3557' : '#ff8a80';
+      ctx.lineWidth = 14; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(p.x, p.y); ctx.stroke();
+      lastX = p.x; lastY = p.y;
+      if (bboxDiag(currentStrokePts) > Math.sqrt(W * W + H * H) * 0.85) {
+        drawing = false; toast('Whoa — follow the path, not the whole screen'); beep(false);
+        if (activity === 'trace') drawGuideLetter(); else drawGuideMaze();
+        resetPathTracking(activePath());
+      }
+      return;
+    }
+    if (mode !== 'draw') return;
+    ctx.strokeStyle = color; ctx.lineWidth = 16; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(p.x, p.y); ctx.stroke();
+    lastX = p.x; lastY = p.y;
+  }
+  function onUp(ev) {
+    if (!drawing) return; drawing = false;
+    if (activity !== 'trace' && activity !== 'maze') return;
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var result = evaluatePath(activePath(), activeDiff());
+    if (!result.ok) {
+      toast(result.reason); beep(false);
+      if (activity === 'trace') drawGuideLetter(); else drawGuideMaze();
+      resetPathTracking(activePath());
+      return;
+    }
+    if (activity === 'trace') advanceLetterStroke();
+    else finishMaze();
+  }
+
+  function buildPalette() {
+    var pal = document.getElementById('palette'); pal.innerHTML = '';
+    var i;
+    for (i = 0; i < COLORS.length; i++) {
+      (function (c) {
+        var s = document.createElement('button'); s.type = 'button';
+        s.className = 'swatch' + (c === color ? ' selected' : ''); s.style.background = c;
+        s.onclick = function () {
+          color = c; var nodes = pal.childNodes, j;
+          for (j = 0; j < nodes.length; j++) nodes[j].className = 'swatch';
+          s.className = 'swatch selected';
+        };
+        pal.appendChild(s);
+      })(COLORS[i]);
+    }
+  }
+
+  function loadBasic(i) {
+    pageIndex = i; pageIsReward = false; undoStack = [];
+    BASICS[i].draw(); document.getElementById('gallery').className = '';
+    toast(BASICS[i].name);
+  }
+  function loadReward(i) {
+    var sheets = rewardSheets();
+    if (i >= rewardUnlockedCount()) {
+      toast(state.theme === 'fairy' ? 'Locked — earn this by tracing or mazes!' : 'Locked — earn this dino by tracing or mazes!');
+      beep(false); return;
+    }
+    pageIndex = i; pageIsReward = true; undoStack = [];
+    sheets[i].draw(); document.getElementById('gallery').className = '';
+    toast((state.theme === 'fairy' ? '🦄 ' : '🦖 ') + sheets[i].name);
+  }
+
+  function buildGallery() {
+    var body = document.getElementById('galleryBody'); body.innerHTML = '';
+    var sheets = rewardSheets();
+    function addSection(title, items, isReward) {
+      var h = document.createElement('h3'); h.appendChild(document.createTextNode(title)); body.appendChild(h);
+      var grid = document.createElement('div'); grid.className = 'grid'; body.appendChild(grid);
+      var i;
+      for (i = 0; i < items.length; i++) {
+        (function (idx) {
+          var locked = isReward && idx >= rewardUnlockedCount();
+          var card = document.createElement('div');
+          card.className = 'card' + (locked ? ' locked' : '');
+          if (locked) {
+            var lock = document.createElement('div'); lock.className = 'lock';
+            lock.appendChild(document.createTextNode('🔒')); card.appendChild(lock);
+          }
+          var thumb = document.createElement('canvas'); thumb.width = 120; thumb.height = 120;
+          card.appendChild(thumb);
+          var label = document.createElement('div');
+          label.appendChild(document.createTextNode(items[idx].name)); card.appendChild(label);
+          card.onclick = function () {
+            if (isReward) loadReward(idx); else loadBasic(idx);
+          };
+          grid.appendChild(card);
+          items[idx].draw();
+          var tctx = thumb.getContext('2d');
+          tctx.fillStyle = '#fff'; tctx.fillRect(0, 0, 120, 120);
+          tctx.drawImage(canvas, 0, 0, 120, 120);
+        })(i);
+      }
+    }
+    addSection(state.theme === 'fairy' ? '🦄 Unicorn & fairy rewards' : '🦖 Dino rewards', sheets, true);
+    addSection('Fun pages', BASICS, false);
+    if (pageIsReward && pageIndex < rewardUnlockedCount()) sheets[pageIndex].draw();
+    else if (!pageIsReward) BASICS[pageIndex].draw();
+  }
+
+  function buildChipBar() {
+    var bar = document.getElementById('chipBar'); bar.innerHTML = '';
+    var i;
+    if (activity === 'trace') {
+      for (i = 0; i < LETTERS.length; i++) {
+        (function (idx) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+          if (idx > state.unlockedLetter) b.className += ' locked';
+          else if (idx === letterIndex) b.className += ' current';
+          else if (idx < state.unlockedLetter) b.className += ' done';
+          b.appendChild(document.createTextNode(idx > state.unlockedLetter ? '🔒' : LETTERS[idx].ch));
+          b.onclick = function () { startLetter(idx); };
+          bar.appendChild(b);
+        })(i);
+      }
+    } else if (activity === 'maze') {
+      for (i = 0; i < MAZES.length; i++) {
+        (function (idx) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+          if (idx > state.unlockedMaze) b.className += ' locked';
+          else if (idx === mazeIndex) b.className += ' current';
+          else if (state.finishedMazes[idx]) b.className += ' done';
+          b.appendChild(document.createTextNode(idx > state.unlockedMaze ? '🔒' : String(idx + 1)));
+          b.onclick = function () { startMaze(idx); };
+          bar.appendChild(b);
+        })(i);
+      }
+    }
+  }
+
+  function setColorChrome(on) {
+    document.getElementById('btnPages').style.display = on ? '' : 'none';
+    document.getElementById('btnFill').style.display = on ? '' : 'none';
+    document.getElementById('btnDraw').style.display = on ? '' : 'none';
+    document.getElementById('btnUndo').style.display = on ? '' : 'none';
+    document.getElementById('palette').style.display = on ? '' : 'none';
+    document.getElementById('btnDone').style.display = on ? '' : 'none';
+  }
+
+  function showHome() {
+    activity = 'home';
+    document.getElementById('home').className = 'screen on';
+    document.getElementById('play').className = 'screen';
+    document.getElementById('celebrate').className = '';
+    updateHomeProg();
+  }
+  function showPlay(kind) {
+    activity = kind;
+    document.getElementById('home').className = 'screen';
+    document.getElementById('play').className = 'screen on';
+    document.getElementById('chipBar').className = (kind === 'trace' || kind === 'maze') ? 'on' : '';
+    document.getElementById('stageWrap').className = kind === 'trace' ? 'traceBg' : (kind === 'maze' ? 'mazeBg' : '');
+    document.getElementById('hint').className = '';
+    if (kind === 'color') {
+      document.getElementById('title').textContent = 'Color';
+      setColorChrome(true); mode = 'fill'; setMode('fill'); buildPalette();
+      /* Always open page chooser when entering Color */
+      buildGallery();
+      document.getElementById('gallery').className = 'open';
+      clearWhite();
+    } else if (kind === 'trace') {
+      document.getElementById('title').textContent = 'Tracing';
+      setColorChrome(false); startLetter(Math.min(letterIndex, state.unlockedLetter));
+    } else {
+      document.getElementById('title').textContent = 'Mazes';
+      setColorChrome(false); startMaze(Math.min(mazeIndex, state.unlockedMaze));
+    }
+    fitCanvas(); setTimeout(fitCanvas, 250);
+  }
+  function setMode(m) {
+    mode = m;
+    document.getElementById('btnFill').className = 'btn secondary' + (m === 'fill' ? ' active' : '');
+    document.getElementById('btnDraw').className = 'btn secondary' + (m === 'draw' ? ' active' : '');
+  }
+
+  document.getElementById('themeDino').onclick = function () {
+    state.theme = 'dino'; save(); updateHomeProg();
+  };
+  document.getElementById('themeFairy').onclick = function () {
+    state.theme = 'fairy'; save(); updateHomeProg();
+  };
+  document.getElementById('goTrace').onclick = function () { showPlay('trace'); };
+  document.getElementById('goMaze').onclick = function () { showPlay('maze'); };
+  document.getElementById('goColor').onclick = function () { showPlay('color'); };
+  document.getElementById('btnHome').onclick = showHome;
+  document.getElementById('btnPages').onclick = function () {
+    if (activity !== 'color') return;
+    var g = document.getElementById('gallery');
+    if (g.className.indexOf('open') >= 0) g.className = '';
+    else { buildGallery(); g.className = 'open'; }
+  };
+  document.getElementById('btnFill').onclick = function () { setMode('fill'); };
+  document.getElementById('btnDraw').onclick = function () { setMode('draw'); };
+  document.getElementById('btnUndo').onclick = function () {
+    if (!undoStack.length) { toast('✨'); return; }
+    ctx.putImageData(undoStack.pop(), 0, 0);
+  };
+  document.getElementById('btnClear').onclick = function () {
+    if (activity === 'trace') {
+      doneInk = []; strokeIndex = 0; resetPathTracking(LETTERS[letterIndex]._paths[0]);
+      drawGuideLetter(); toast('🔄'); return;
+    }
+    if (activity === 'maze') {
+      drawGuideMaze(); resetPathTracking(mazePath); toast('🔄'); return;
+    }
+    pushUndo();
+    if (pageIsReward) rewardSheets()[pageIndex].draw(); else BASICS[pageIndex].draw();
+    toast('🧹');
+  };
+  document.getElementById('btnDone').onclick = function () {
+    if (activity !== 'color') return;
+    if (pageIsReward) {
+      markRewardFinished(pageIndex); save();
+      afterActivityWin('reward', rewardSheets()[pageIndex].name);
+    } else {
+      state.finishedBasics[pageIndex] = 1; save();
+      afterActivityWin('basic', BASICS[pageIndex].name);
+    }
+  };
+
+  canvas.addEventListener('touchstart', onDown, false);
+  canvas.addEventListener('touchmove', onMove, false);
+  canvas.addEventListener('touchend', onUp, false);
+  canvas.addEventListener('mousedown', onDown, false);
+  canvas.addEventListener('mousemove', onMove, false);
+  canvas.addEventListener('mouseup', onUp, false);
+  window.addEventListener('resize', fitCanvas, false);
+  updateHomeProg();
+})();
+</script>
+</body>
+</html>

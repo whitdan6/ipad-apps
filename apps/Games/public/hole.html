@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Black Hole</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #game {
+    position: absolute; top: 50%; left: 50%;
+    -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
+  }
+  #back {
+    position: absolute; top: 8px; left: 8px; z-index: 3;
+    font: bold 20px Courier, monospace; color: #ffe14d;
+    background: #140c22; border: 3px solid #ffe14d; padding: 8px 12px;
+    text-decoration: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  #count {
+    position: absolute; top: 14px; right: 16px; z-index: 2;
+    font: bold 22px Courier, monospace; color: #fff6c2;
+    text-shadow: 2px 2px 0 #000; pointer-events: none;
+  }
+  #hint {
+    position: absolute; bottom: 18px; left: 16px; right: 16px; text-align: center;
+    font: bold 22px Courier, monospace; color: #fff; text-shadow: 2px 2px 0 #000;
+    -webkit-transition: opacity 1s; transition: opacity 1s;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<a id="back" href="index.html">GAMES</a>
+<div id="count">INSIDE 0</div>
+<div id="hint">a star collapses</div>
+<script>
+(function () {
+  var COLS = 256, ROWS = 192;
+  var G = 380000;
+  var SOFT = 240;
+  var TARGET = 52;
+  var MAX_HELD = 40;
+  var BIRTH_END = 2.45;
+  var reach = 20;
+  var reach2 = reach * reach;
+  var captureR = 5;
+
+  var PAL = ['#fff7d6', '#ffe14d', '#9fd4ff', '#ffb0e0', '#ffffff', '#ff9a6a', '#c9b6ff'];
+  var DISK = ['#ff5a28', '#ffb03a', '#fff6c2', '#ff7a3a'];
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var countEl = document.getElementById('count');
+  var hint = document.getElementById('hint');
+  var bg = document.createElement('canvas');
+  var bgCtx = bg.getContext('2d');
+  var cell = 4;
+
+  var hole = { x: COLS / 2, y: ROWS / 2 };
+  var stars = [];
+  var eaten = [];
+  var particles = [];
+  var trail = [];
+  var dragging = false;
+  var hvx = 0, hvy = 0;
+  var lastPointer = 0;
+  var lastSpit = 0;
+  var jitter = 0;
+  var wave = 0;
+  var banner = '';
+  var bannerT = 0;
+  var best = 0;
+  var spawnAcc = 0;
+  var t = 0;
+  var booted = 0;
+  var birth = 0;
+  var alive = false;
+  var shown = 0;
+
+  try { best = parseInt(localStorage.getItem('holeBest'), 10) || 0; } catch (e) {}
+
+  function nowFn() {
+    return (window.performance && performance.now) ? performance.now() : Date.now();
+  }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function hash(x, y) { return ((x * 73856093) ^ (y * 19349663)) >>> 0; }
+  function dim(hex) {
+    var n = parseInt(hex.substr(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function h(v) {
+      v = (v * 0.4) | 0;
+      var s = v.toString(16);
+      return s.length < 2 ? '0' + s : s;
+    }
+    return '#' + h(r) + h(g) + h(b);
+  }
+
+  function px(c, x, y) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x) * cell, Math.round(y) * cell, cell, cell);
+  }
+
+  function fillCircle(color, cx, cy, r) {
+    if (r < 1) return;
+    var y0 = Math.floor(cy - r), y1 = Math.ceil(cy + r);
+    if (y0 < 0) y0 = 0;
+    if (y1 > ROWS - 1) y1 = ROWS - 1;
+    var r2 = r * r;
+    ctx.fillStyle = color;
+    for (var y = y0; y <= y1; y++) {
+      var dy = y - cy;
+      var rest = r2 - dy * dy;
+      if (rest <= 0) continue;
+      var dx = Math.sqrt(rest);
+      var x0 = cx - dx, x1 = cx + dx;
+      if (x0 < 0) x0 = 0;
+      if (x1 > COLS) x1 = COLS;
+      ctx.fillRect(x0 * cell, y * cell, (x1 - x0) * cell, cell);
+    }
+  }
+
+  function ring(cx, cy, r, color) {
+    var steps = (r * 6) | 0;
+    if (steps < 8) steps = 8;
+    ctx.fillStyle = color;
+    for (var i = 0; i < steps; i++) {
+      var a = i / steps * 6.283185;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * r) * cell, Math.round(cy + Math.sin(a) * r) * cell, cell, cell);
+    }
+  }
+
+  function text(str, x, y, color, size) {
+    ctx.font = 'bold ' + cell * size + 'px Courier, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#000000';
+    ctx.fillText(str, x * cell + cell, y * cell + cell);
+    ctx.fillStyle = color;
+    ctx.fillText(str, x * cell, y * cell);
+  }
+
+  function buildBackground() {
+    bg.width = COLS * cell;
+    bg.height = ROWS * cell;
+    var b = bgCtx;
+    var y, x, u, r, g, bl;
+    for (y = 0; y < ROWS; y++) {
+      u = y / (ROWS - 1);
+      r = (4 + u * 12) | 0;
+      g = (2 + u * 4) | 0;
+      bl = (14 + u * 26) | 0;
+      b.fillStyle = 'rgb(' + r + ',' + g + ',' + bl + ')';
+      b.fillRect(0, y * cell, COLS * cell, cell);
+    }
+    for (y = 0; y < ROWS; y++) {
+      for (x = 0; x < COLS; x++) {
+        var h = hash(x, y);
+        if (h % 140 === 0) {
+          b.fillStyle = h % 5 === 0 ? '#c9d4ff' : '#5c5878';
+          b.fillRect(x * cell, y * cell, cell, cell);
+        } else if (h % 320 === 0) {
+          b.fillStyle = '#fff6d0';
+          b.fillRect(x * cell, y * cell, cell, cell);
+        }
+      }
+    }
+  }
+
+  function makeStar(x, y) {
+    var a = Math.random() * 6.283185;
+    var s = rand(3, 9);
+    var c = PAL[(Math.random() * PAL.length) | 0];
+    return {
+      x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      c: c, tc: dim(c), big: Math.random() < 0.36,
+      px: x, py: y, immune: 0
+    };
+  }
+
+  function seedStars() {
+    var i, ang, dist, x, y;
+    for (i = 0; i < TARGET; i++) {
+      ang = Math.random() * 6.283185;
+      dist = rand(72, 120);
+      x = clamp(hole.x + Math.cos(ang) * dist, 6, COLS - 6);
+      y = clamp(hole.y + Math.sin(ang) * dist, 6, ROWS - 6);
+      stars.push(makeStar(x, y));
+    }
+  }
+
+  function burst(x, y, n, speed, colors) {
+    for (var i = 0; i < n; i++) {
+      if (particles.length > 120) particles.shift();
+      var a = Math.random() * 6.283185;
+      var s = speed * rand(0.45, 1);
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        age: 0, life: rand(0.28, 0.7), c: colors[i % colors.length]
+      });
+    }
+  }
+
+  function showCount() {
+    countEl.textContent = 'INSIDE ' + eaten.length + (best ? '    BEST ' + best : '');
+  }
+
+  function noteBest() {
+    if (eaten.length > best) {
+      best = eaten.length;
+      try { localStorage.setItem('holeBest', String(best)); } catch (e) {}
+    }
+    showCount();
+  }
+
+  function spit(now) {
+    lastSpit = now;
+    jitter = 0.32;
+    wave = horizonR() + 6;
+    var n = eaten.length;
+    var i, a, speed;
+    if (!n) {
+      burst(hole.x, hole.y, 10, 50, ['#fff6c2', '#ffb03a']);
+      return;
+    }
+    for (i = 0; i < n; i++) {
+      a = (i / n) * 6.283185 + rand(-0.28, 0.28);
+      speed = rand(100, 175);
+      var e = eaten[i];
+      stars.push({
+        x: hole.x + Math.cos(a) * (captureR + 4),
+        y: hole.y + Math.sin(a) * (captureR + 4),
+        vx: Math.cos(a) * speed + hvx * 0.12,
+        vy: Math.sin(a) * speed + hvy * 0.12,
+        c: e.c, tc: e.tc, big: e.big,
+        px: hole.x, py: hole.y, immune: 0.55
+      });
+    }
+    burst(hole.x, hole.y, 18, 80, ['#ffffff', '#fff6c2', '#ffb03a']);
+    banner = n + ' OUT!';
+    bannerT = 1.45;
+    eaten = [];
+    showCount();
+  }
+
+  function trySpit(now) {
+    if (now - lastSpit < 800) return;
+    spit(now);
+  }
+
+  function considerShake(now) {
+    var flips = 0;
+    var prev = null;
+    var i;
+    for (i = 0; i < trail.length; i++) {
+      var s = trail[i];
+      if (now - s.t > 480) continue;
+      if (prev) {
+        var dot = prev.vx * s.vx + prev.vy * s.vy;
+        var ps = Math.sqrt(prev.vx * prev.vx + prev.vy * prev.vy);
+        var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+        if (dot < 0 && ps > 140 && sp > 140) flips++;
+      }
+      prev = s;
+    }
+    if (flips >= 2) trySpit(now);
+  }
+
+  function horizonR() {
+    var u = shown / MAX_HELD;
+    if (u < 0) u = 0;
+    if (u > 1) u = 1;
+    return 3 + u * 13;
+  }
+
+  function syncWell() {
+    var h = horizonR();
+    captureR = h + 2.4;
+    reach = 16 + h * 2.35;
+    reach2 = reach * reach;
+  }
+
+  function setHole(x, y) {
+    if (!alive) return;
+    x = clamp(x, 14, COLS - 14);
+    y = clamp(y, 16, ROWS - 14);
+    var now = nowFn();
+    var dt = lastPointer ? (now - lastPointer) / 1000 : 0.016;
+    if (dt < 0.008) dt = 0.008;
+    if (dt > 0.08) dt = 0.08;
+    hvx = (x - hole.x) / dt;
+    hvy = (y - hole.y) / dt;
+    var sp = Math.sqrt(hvx * hvx + hvy * hvy);
+    if (sp > 2200) {
+      hvx *= 2200 / sp;
+      hvy *= 2200 / sp;
+    }
+    hole.x = x;
+    hole.y = y;
+    lastPointer = now;
+    trail.push({ t: now, vx: hvx, vy: hvy });
+    if (trail.length > 20) trail.shift();
+    considerShake(now);
+    hint.style.opacity = '0';
+  }
+
+  function bounce(s) {
+    if (s.x < 3) { s.x = 3; s.vx = Math.abs(s.vx) * 0.6; }
+    else if (s.x > COLS - 3) { s.x = COLS - 3; s.vx = -Math.abs(s.vx) * 0.6; }
+    if (s.y < 3) { s.y = 3; s.vy = Math.abs(s.vy) * 0.6; }
+    else if (s.y > ROWS - 3) { s.y = ROWS - 3; s.vy = -Math.abs(s.vy) * 0.6; }
+  }
+
+  // Returns true when the star is swallowed.
+  function stepStar(s, dt) {
+    s.px = s.x;
+    s.py = s.y;
+    if (!alive || s.immune > 0) {
+      if (s.immune > 0) s.immune -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= 1 - dt * (alive ? 0.4 : 0.04);
+      s.vy *= 1 - dt * (alive ? 0.4 : 0.04);
+      bounce(s);
+      return false;
+    }
+    var dx = hole.x - s.x;
+    var dy = hole.y - s.y;
+    var d2 = dx * dx + dy * dy;
+    if (d2 < captureR * captureR) {
+      if (eaten.length < MAX_HELD) return true;
+      var d = Math.sqrt(d2) || 1;
+      s.vx = -dx / d * rand(70, 120);
+      s.vy = -dy / d * rand(70, 120);
+      s.immune = 0.25;
+      return false;
+    }
+    if (d2 < reach2 && d2 > 0.25) {
+      var dist = Math.sqrt(d2);
+      var pull = G / (d2 + SOFT);
+      if (pull > 900) pull = 900;
+      var closeness = 1 - dist / reach;
+      var tx = -dy / dist;
+      var ty = dx / dist;
+      s.vx += ((dx / dist) + tx * 0.55) * pull * dt;
+      s.vy += ((dy / dist) + ty * 0.55) * pull * dt;
+      var damp = 0.12 + closeness * 0.55;
+      s.vx *= 1 - dt * damp;
+      s.vy *= 1 - dt * damp;
+    } else {
+      s.vx *= 1 - dt * 0.12;
+      s.vy *= 1 - dt * 0.12;
+    }
+    var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    if (sp > 210) {
+      s.vx *= 210 / sp;
+      s.vy *= 210 / sp;
+    }
+    if (sp < 4 && d2 > reach2) {
+      s.vx += rand(-8, 8) * dt;
+      s.vy += rand(-8, 8) * dt;
+    }
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    bounce(s);
+    return false;
+  }
+
+  function update(dt) {
+    t += dt;
+    if (!alive) {
+      birth += dt;
+      if (birth >= BIRTH_END) {
+        alive = true;
+        hint.textContent = 'drag the black hole. shake it to spit the stars out';
+        hint.style.opacity = '1';
+        setTimeout(function () { hint.style.opacity = '0'; }, 6500);
+        burst(hole.x, hole.y, 16, 40, ['#ffffff', '#fff6c2', '#ffb03a']);
+        showCount();
+      } else if (Math.random() < dt * 16) {
+        if (particles.length > 100) particles.shift();
+        var ang = Math.random() * 6.283185;
+        var rad = rand(14, 34) * (1 - birth / BIRTH_END * 0.45);
+        particles.push({
+          x: hole.x + Math.cos(ang) * rad,
+          y: hole.y + Math.sin(ang) * rad * 0.62,
+          vx: -Math.cos(ang) * rand(18, 42),
+          vy: -Math.sin(ang) * rand(12, 28),
+          age: 0, life: rand(0.35, 0.7), c: birth > 1.2 ? '#ffffff' : '#fff6c2'
+        });
+      }
+    }
+    shown += (eaten.length - shown) * Math.min(1, dt * 0.55);
+    syncWell();
+    jitter -= dt;
+    if (wave > 0) {
+      wave += dt * 120;
+      if (wave > 86) wave = 0;
+    }
+    if (bannerT > 0) bannerT -= dt;
+    if (!dragging) {
+      hvx *= Math.max(0, 1 - dt * 3);
+      hvy *= Math.max(0, 1 - dt * 3);
+    }
+
+    var i, w = 0, s;
+    for (i = 0; i < stars.length; i++) {
+      s = stars[i];
+      if (stepStar(s, dt)) {
+        eaten.push({ c: s.c, tc: s.tc, big: s.big, ang: Math.random() * 6.28 });
+        burst(s.x, s.y, 4, 36, ['#ffffff', s.c]);
+      } else {
+        stars[w++] = s;
+      }
+    }
+    if (w !== stars.length) {
+      stars.length = w;
+      noteBest();
+    }
+
+    spawnAcc += dt;
+    if (alive && stars.length < TARGET && eaten.length + stars.length < 64 && spawnAcc > 0.85) {
+      spawnAcc = 0;
+      var edge = (Math.random() * 4) | 0;
+      var x = edge === 0 ? 5 : edge === 1 ? COLS - 5 : rand(8, COLS - 8);
+      var y = edge === 2 ? 5 : edge === 3 ? ROWS - 5 : rand(8, ROWS - 8);
+      var born = makeStar(x, y);
+      born.immune = 0.2;
+      stars.push(born);
+    }
+
+    var kept = [];
+    for (i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      p.age += dt;
+      if (p.age >= p.life) continue;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 1 - dt * 1.6;
+      p.vy *= 1 - dt * 1.6;
+      kept.push(p);
+    }
+    particles = kept;
+  }
+
+  function drawHole(x, y, horizon) {
+    if (horizon < 1.4) horizon = 1.4;
+    var glow = horizon * 2.7;
+    fillCircle('#12061f', x, y, glow);
+    fillCircle('#0a0414', x, y, glow * 0.58);
+
+    var n = 6 + Math.min(40, (horizon * 2.4) | 0);
+    var i, a, rad, col, spin = t * 2.2;
+    for (i = 0; i < n; i++) {
+      a = spin * (i % 2 ? 1 : -1) * (0.7 + (i % 3) * 0.15) + i * 0.85;
+      rad = horizon * 1.45 + (i % 6) * (0.28 + horizon * 0.035);
+      if (eaten.length && i % 4 !== 0) col = eaten[i % eaten.length].c;
+      else col = DISK[i % DISK.length];
+      var ex = x + Math.cos(a) * rad * 1.65;
+      var ey = y + Math.sin(a) * rad * 0.48;
+      px(col, ex, ey);
+      if (shown > 8 && i % 2 === 0) px(col, ex + 1, ey);
+    }
+    ring(x, y, horizon * 1.2, '#ffe9a8');
+    ring(x, y, horizon * 1.02, '#fffdf2');
+    fillCircle('#000000', x, y, horizon * 0.78);
+  }
+
+  function drawCollapse(x, y) {
+    var i, a, rad, u;
+    if (birth < 1.2) {
+      rad = (15 - birth * 2.2) * (1 + Math.sin(birth * 10) * 0.05);
+      fillCircle('#fff6c2', x, y, rad);
+      fillCircle('#ffe14d', x, y, rad * 0.62);
+      fillCircle('#ffffff', x, y, rad * 0.28);
+      for (i = 0; i < 18; i++) {
+        a = birth * 6 + i * 0.7;
+        var orbit = (26 - birth * 14) * (0.45 + (i % 5) * 0.12);
+        if (orbit < 3) continue;
+        px(i % 2 ? '#ffffff' : '#ffb03a', x + Math.cos(a) * orbit, y + Math.sin(a) * orbit * 0.6);
+      }
+      return;
+    }
+    if (birth < 1.9) {
+      u = (birth - 1.2) / 0.7;
+      rad = 12 * (1 - u) + 1.5;
+      fillCircle(u > 0.65 ? '#ffffff' : '#fff1a8', x, y, rad);
+      if (u > 0.35) ring(x, y, 3 + u * 14, '#fff6c2');
+      return;
+    }
+    u = (birth - 1.9) / (BIRTH_END - 1.9);
+    if (u > 1) u = 1;
+    ring(x, y, 5 + u * 32, u < 0.55 ? '#ffffff' : '#ffb03a');
+    drawHole(x, y, 1.4 + u * 1.6);
+  }
+
+  function drawStar(s) {
+    var x = Math.round(s.x), y = Math.round(s.y);
+    var ox = Math.round(s.px), oy = Math.round(s.py);
+    var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    ctx.fillStyle = s.tc;
+    if (ox !== x || oy !== y) ctx.fillRect(ox * cell, oy * cell, cell, cell);
+    if (sp > 36) {
+      ctx.fillRect(Math.round(x - s.vx / sp * (s.big ? 2 : 1)) * cell, Math.round(y - s.vy / sp) * cell, cell, cell);
+    }
+    ctx.fillStyle = s.c;
+    ctx.fillRect(x * cell, y * cell, cell, cell);
+    if (s.big) {
+      ctx.fillRect((x - 1) * cell, y * cell, cell, cell);
+      ctx.fillRect((x + 1) * cell, y * cell, cell, cell);
+      ctx.fillRect(x * cell, (y - 1) * cell, cell, cell);
+      ctx.fillRect(x * cell, (y + 1) * cell, cell, cell);
+    }
+  }
+
+  function render() {
+    ctx.drawImage(bg, 0, 0);
+    var ox = 0, oy = 0;
+    if (jitter > 0) {
+      ox = Math.sin(t * 58) * 2.4;
+      oy = Math.cos(t * 49) * 2.4;
+    }
+    var i;
+    for (i = 0; i < stars.length; i++) drawStar(stars[i]);
+    for (i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (p.age / p.life > 0.55 && ((i + (t * 20) | 0) % 2)) continue;
+      px(p.c, p.x, p.y);
+    }
+    if (alive) drawHole(hole.x + ox, hole.y + oy, horizonR());
+    else drawCollapse(hole.x, hole.y);
+    if (wave > 0) ring(hole.x, hole.y, wave, wave < horizonR() + 24 ? '#fff6c2' : '#ffb03a');
+    if (bannerT > 0) text(banner, COLS / 2, ROWS / 2 - 34, '#fff6c2', 8);
+  }
+
+  function layout() {
+    cell = Math.max(1, Math.floor(Math.min(window.innerWidth / COLS, window.innerHeight / ROWS)));
+    canvas.width = COLS * cell;
+    canvas.height = ROWS * cell;
+    if (canvas.getContext) {
+      ctx = canvas.getContext('2d');
+    }
+    buildBackground();
+  }
+
+  function local(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    return { x: (clientX - rect.left) / cell, y: (clientY - rect.top) / cell };
+  }
+
+  function goMenu(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    window.location.href = 'index.html';
+  }
+  var back = document.getElementById('back');
+  back.addEventListener('touchstart', goMenu);
+  back.addEventListener('mousedown', goMenu);
+
+  document.addEventListener('touchstart', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    e.preventDefault();
+    var touch = e.changedTouches[0];
+    if (!alive) return;
+    dragging = true;
+    var p = local(touch.clientX, touch.clientY);
+    setHole(p.x, p.y);
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (!dragging) return;
+    e.preventDefault();
+    var touch = e.changedTouches[0];
+    var p = local(touch.clientX, touch.clientY);
+    setHole(p.x, p.y);
+  });
+  document.addEventListener('touchend', function () { dragging = false; });
+  document.addEventListener('touchcancel', function () { dragging = false; });
+  document.addEventListener('mousedown', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    if (!alive) return;
+    dragging = true;
+    var p = local(e.clientX, e.clientY);
+    setHole(p.x, p.y);
+  });
+  document.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    var p = local(e.clientX, e.clientY);
+    setHole(p.x, p.y);
+  });
+  document.addEventListener('mouseup', function () { dragging = false; });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  var gravX = 0, gravY = 0, gravZ = 0, gravReady = false;
+  var deviceHits = 0, deviceHitAt = 0;
+  window.addEventListener('devicemotion', function (e) {
+    var a = e.accelerationIncludingGravity;
+    if (!a || a.x == null) a = e.acceleration;
+    if (!a || a.x == null) return;
+    var z = a.z || 0;
+    if (!gravReady) {
+      gravX = a.x; gravY = a.y; gravZ = z; gravReady = true;
+      return;
+    }
+    gravX = gravX * 0.82 + a.x * 0.18;
+    gravY = gravY * 0.82 + a.y * 0.18;
+    gravZ = gravZ * 0.82 + z * 0.18;
+    var m = Math.abs(a.x - gravX) + Math.abs(a.y - gravY) + Math.abs(z - gravZ);
+    if (alive && m > 25 && nowFn() - booted > 900) {
+      var n = nowFn();
+      if (n - deviceHitAt > 500) deviceHits = 0;
+      deviceHitAt = n;
+      deviceHits++;
+      if (deviceHits >= 3) {
+        jitter = 0.4;
+        trySpit(n);
+        deviceHits = 0;
+      }
+    }
+  });
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 300); });
+
+  layout();
+  seedStars();
+  countEl.textContent = '';
+  booted = nowFn();
+
+  var last = 0;
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (fn) {
+    setTimeout(function () { fn(Date.now()); }, 32);
+  };
+  function frame(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    if (dt > 0) update(dt);
+    render();
+    raf(frame);
+  }
+  raf(frame);
+})();
+</script>
+</body>
+</html>

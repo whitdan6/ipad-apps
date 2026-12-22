@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cotton Candy</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #142a18;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '0': [0x7,0x5,0x5,0x5,0x7],
+    '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7], '3': [0x7,0x1,0x7,0x1,0x7],
+    '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7], '6': [0x7,0x4,0x7,0x5,0x7],
+    '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7], '9': [0x7,0x5,0x7,0x1,0x7],
+    '!': [0x2,0x2,0x2,0x0,0x2], ':': [0x0,0x2,0x0,0x2,0x0], '-': [0x0,0x0,0x7,0x0,0x0],
+    ' ': [0x0,0x0,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align) {
+    txt = String(txt).toUpperCase();
+    var w = txt.length * 4 - 1;
+    var sx = align === 'center' ? Math.round(x - w / 2) : (align === 'right' ? x - w : x);
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) ctx.fillRect(sx + i * 4 + c, y + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  // Sprites
+  var FAIRY = [
+    '...YYY....',
+    '..YFFFY...',
+    'C.FEFEF.CW',
+    'CC.FFF.C.B',
+    '.C.PPP.C.B',
+    '..PPPPP..W',
+    '..PPPPP...',
+    '...F.F....'
+  ];
+  var FAIRY_PAL = {
+    'Y': '#ffe14d', 'F': '#ffd2b0', 'E': '#222233',
+    'C': '#bff3ff', 'P': '#ff6fb5', 'B': '#c08850', 'W': '#fff6a8'
+  };
+
+  var ELF = [
+    '...GGG...',
+    '..GGGGG..',
+    '..FFFFF..',
+    '..FEFEF..',
+    '..RRRRR..',
+    '.RRRRRRR.',
+    '..RR.RR..',
+    '..BB.BB..'
+  ];
+  var ELF_PAL = {
+    'G': '#33cc55', 'F': '#ffd2b0', 'E': '#222222',
+    'R': '#dd3344', 'B': '#664422'
+  };
+
+  var CANDY = [
+    '..PPPP..',
+    '.PPPPPP.',
+    'PPWWWWPP',
+    '.PPPPPP.',
+    '...SS...',
+    '...SS...',
+    '...SS...'
+  ];
+  var CANDY_PALS = [
+    { 'P': '#ff77cc', 'W': '#ffcce8', 'S': '#ffffff' },
+    { 'P': '#55ddff', 'W': '#cceeff', 'S': '#ffffff' },
+    { 'P': '#ffdd55', 'W': '#fff6cc', 'S': '#ffffff' }
+  ];
+
+  var PRIZE = [
+    '...YY...',
+    '..YYYY..',
+    '.YYWWYY.',
+    'YYYYYYYY',
+    '.YYYYYY.',
+    '..YYYY..',
+    '...YY...'
+  ];
+  var PRIZE_PAL = { 'Y': '#ffdd33', 'W': '#ffffff' };
+
+  var TREE = [
+    '....LL....',
+    '..LLGGLL..',
+    '.GGGGGGGG.',
+    'GGGGGGGGGG',
+    '.GGGGGGGG.',
+    '...BBBB...',
+    '...BBBB...',
+    '...BBBB...'
+  ];
+  var TREE_PAL = { 'L': '#77ee77', 'G': '#229944', 'B': '#774422' };
+
+  var MOUNTAIN = [
+    '.....WW.....',
+    '....WWWW....',
+    '...WWSSWW...',
+    '..SSSSSSSS..',
+    '.SSSSSSSSSS.',
+    'SSSDDDDDDSSS',
+    'DDDDDDDDDDDD',
+    'DDDDDDDDDDDD'
+  ];
+  var MTN_PAL = { 'W': '#ffffff', 'S': '#8899aa', 'D': '#556677' };
+
+  function drawSprite(spr, pal, x, y, flipX) {
+    var h = spr.length, w = spr[0].length;
+    var rx = Math.round(x), ry = Math.round(y);
+    for (var r = 0; r < h; r++) {
+      var row = spr[r];
+      for (var c = 0; c < w; c++) {
+        var ch = row.charAt(flipX ? (w - 1 - c) : c);
+        if (ch !== '.' && pal[ch]) {
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(rx + c, ry + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  // Audio
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function tone(freq, dur, type) {
+    try {
+      if (!audioCtx) return;
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // Obstacles (trees & mountains)
+  var OBSTACLES = [
+    { kind: 'tree', x: 26, y: 24, w: 10, h: 8 },
+    { kind: 'mtn',  x: 58, y: 34, w: 12, h: 8 },
+    { kind: 'tree', x: 92, y: 22, w: 10, h: 8 },
+    { kind: 'mtn',  x: 24, y: 62, w: 12, h: 8 },
+    { kind: 'tree', x: 60, y: 68, w: 10, h: 8 },
+    { kind: 'tree', x: 96, y: 60, w: 10, h: 8 }
+  ];
+
+  function hitsObstacle(x, y, w, h) {
+    for (var i = 0; i < OBSTACLES.length; i++) {
+      var o = OBSTACLES[i];
+      if (x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + h > o.y) return o;
+    }
+    return null;
+  }
+
+  function moveAround(ent, dx, dy, w, h) {
+    var nx = Math.max(2, Math.min(COLS - w - 2, ent.x + dx));
+    if (!hitsObstacle(nx, ent.y, w, h)) ent.x = nx;
+    var ny = Math.max(14, Math.min(ROWS - h - 2, ent.y + dy));
+    if (!hitsObstacle(ent.x, ny, w, h)) ent.y = ny;
+  }
+
+  function freeSpot(w, h) {
+    for (var tries = 0; tries < 40; tries++) {
+      var x = 8 + Math.floor(Math.random() * (COLS - w - 16));
+      var y = 18 + Math.floor(Math.random() * (ROWS - h - 24));
+      if (!hitsObstacle(x - 2, y - 2, w + 4, h + 4)) return { x: x, y: y };
+    }
+    return { x: 12, y: 44 };
+  }
+
+  // Game state
+  var t = 0;
+  var elapsed = 0;
+  var fairySpeed = 0.95;
+  var elfSpeed = fairySpeed * 0.5; // Half as fast as the fairy!
+  var fairy = { x: 10, y: 44, tx: 10, ty: 44, flip: false, shootCd: 0 };
+  var candies = [];
+  var prizes = [];
+  var arrows = [];
+  var elves = [];
+  var particles = [];
+  var score = 0;
+  var elfScore = 0;
+  var nextElfAt = 12;
+
+  function spawnCandy() {
+    var pos = freeSpot(8, 7);
+    candies.push({ x: pos.x, y: pos.y, palIdx: Math.floor(Math.random() * CANDY_PALS.length) });
+  }
+
+  function spawnElf() {
+    var corners = [{ x: 112, y: 18 }, { x: 112, y: 80 }, { x: 8, y: 80 }];
+    var c = corners[elves.length % corners.length];
+    elves.push({ x: c.x, y: c.y, stuck: 0, avoidDir: 1 });
+  }
+
+  spawnCandy();
+  spawnCandy();
+  spawnElf();
+
+  function spawnParticles(x, y, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var s = 0.4 + Math.random() * 1.4;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, col: col, life: 16 + Math.floor(Math.random() * 14) });
+    }
+  }
+
+  function shootArrow(tx, ty) {
+    if (fairy.shootCd > 0) return;
+    fairy.shootCd = 14;
+    var sx = fairy.x + 5;
+    var sy = fairy.y + 4;
+    var dx = tx - sx;
+    var dy = ty - sy;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    fairy.flip = dx < 0;
+    arrows.push({ x: sx, y: sy, vx: (dx / len) * 2.5, vy: (dy / len) * 2.5, life: 60 });
+    tone(520, 0.08, 'triangle');
+  }
+
+  function handlePointer(px, py, isDown) {
+    unlockAudio();
+    if (isDown && px >= 2 && px <= 30 && py >= 2 && py <= 11) {
+      window.location.href = 'index.html';
+      return;
+    }
+    if (isDown && px >= 33 && px <= 66 && py >= 2 && py <= 11) {
+      // SHOOT button aimed at nearest cotton candy
+      if (candies.length > 0) {
+        var best = candies[0], bestD = 99999;
+        for (var i = 0; i < candies.length; i++) {
+          var d = Math.abs(candies[i].x - fairy.x) + Math.abs(candies[i].y - fairy.y);
+          if (d < bestD) { bestD = d; best = candies[i]; }
+        }
+        shootArrow(best.x + 4, best.y + 3);
+      }
+      return;
+    }
+
+    // Tap directly on a cotton candy to shoot bow at it!
+    if (isDown) {
+      for (var i = 0; i < candies.length; i++) {
+        var c = candies[i];
+        if (px >= c.x - 5 && px <= c.x + 13 && py >= c.y - 5 && py <= c.y + 12) {
+          shootArrow(c.x + 4, c.y + 3);
+          return;
+        }
+      }
+    }
+
+    fairy.tx = Math.max(2, Math.min(COLS - 12, px - 5));
+    fairy.ty = Math.max(14, Math.min(ROWS - 10, py - 4));
+  }
+
+  function getPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var cx = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    var cy = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return { x: (cx - rect.left) / scale, y: (cy - rect.top) / scale };
+  }
+
+  var dragging = false;
+  canvas.addEventListener('touchstart', function (e) { e.preventDefault(); dragging = true; var p = getPos(e); handlePointer(p.x, p.y, true); }, false);
+  canvas.addEventListener('touchmove', function (e) { e.preventDefault(); if (dragging) { var p = getPos(e); handlePointer(p.x, p.y, false); } }, false);
+  canvas.addEventListener('touchend', function (e) { e.preventDefault(); dragging = false; }, false);
+  canvas.addEventListener('mousedown', function (e) { dragging = true; var p = getPos(e); handlePointer(p.x, p.y, true); }, false);
+  canvas.addEventListener('mousemove', function (e) { if (dragging) { var p = getPos(e); handlePointer(p.x, p.y, false); } }, false);
+  canvas.addEventListener('mouseup', function () { dragging = false; }, false);
+
+  function update(dt) {
+    t += dt;
+    elapsed += dt;
+    if (fairy.shootCd > 0) fairy.shootCd--;
+
+    // Add more elves as the game goes on (up to 6 elves)
+    if (elapsed >= nextElfAt && elves.length < 6) {
+      spawnElf();
+      nextElfAt += 15;
+    }
+
+    // Fairy movement around obstacles
+    var fdx = fairy.tx - fairy.x;
+    var fdy = fairy.ty - fairy.y;
+    var fdist = Math.sqrt(fdx * fdx + fdy * fdy);
+    if (fdist > 0.8) {
+      fairy.flip = fdx < -0.2;
+      var step = Math.min(fairySpeed, fdist);
+      moveAround(fairy, (fdx / fdist) * step, (fdy / fdist) * step, 10, 8);
+    }
+
+    // Arrows
+    for (var a = arrows.length - 1; a >= 0; a--) {
+      var ar = arrows[a];
+      ar.x += ar.vx;
+      ar.y += ar.vy;
+      ar.life--;
+
+      // Blocked by trees & mountains!
+      if (hitsObstacle(ar.x - 1, ar.y - 1, 2, 2)) {
+        spawnParticles(ar.x, ar.y, '#cccccc', 5);
+        tone(180, 0.06, 'square');
+        arrows.splice(a, 1);
+        continue;
+      }
+
+      // Hit cotton candy -> pop into a prize!
+      var popped = false;
+      for (var c = candies.length - 1; c >= 0; c--) {
+        var cd = candies[c];
+        if (ar.x >= cd.x - 1 && ar.x <= cd.x + 9 && ar.y >= cd.y - 1 && ar.y <= cd.y + 8) {
+          prizes.push({ x: cd.x, y: cd.y });
+          spawnParticles(cd.x + 4, cd.y + 3, '#ff99dd', 12);
+          tone(660, 0.14, 'triangle');
+          candies.splice(c, 1);
+          spawnCandy();
+          popped = true;
+          break;
+        }
+      }
+      if (popped || ar.life <= 0 || ar.x < 0 || ar.x > COLS || ar.y < 12 || ar.y > ROWS) {
+        arrows.splice(a, 1);
+      }
+    }
+
+    // Fairy collects prizes
+    for (var p = prizes.length - 1; p >= 0; p--) {
+      var pr = prizes[p];
+      if (Math.abs(fairy.x - pr.x) < 9 && Math.abs(fairy.y - pr.y) < 8) {
+        score++;
+        spawnParticles(pr.x + 4, pr.y + 3, '#ffdd33', 14);
+        tone(784, 0.18, 'sine');
+        prizes.splice(p, 1);
+      }
+    }
+
+    // Elves spread out to target different prizes (or different cotton candies)
+    var claimedPrizes = {};
+    for (var e = 0; e < elves.length; e++) {
+      var el = elves[e];
+      var target = null, bestD = 99999, bestIdx = -1;
+      for (var p = 0; p < prizes.length; p++) {
+        if (claimedPrizes[p]) continue;
+        var d = Math.abs(prizes[p].x - el.x) + Math.abs(prizes[p].y - el.y);
+        if (d < bestD) { bestD = d; target = prizes[p]; bestIdx = p; }
+      }
+      if (bestIdx >= 0) {
+        claimedPrizes[bestIdx] = true;
+      } else if (prizes.length > 0) {
+        target = prizes[e % prizes.length];
+      } else if (candies.length > 0) {
+        target = candies[e % candies.length];
+      }
+
+      if (target) {
+        var edx = target.x - el.x;
+        var edy = target.y - el.y;
+        var edist = Math.sqrt(edx * edx + edy * edy) || 1;
+        var prevX = el.x, prevY = el.y;
+        moveAround(el, (edx / edist) * elfSpeed, (edy / edist) * elfSpeed, 9, 8);
+        // Simple steer around obstacles if blocked
+        if (Math.abs(el.x - prevX) + Math.abs(el.y - prevY) < 0.08) {
+          el.stuck++;
+          if (el.stuck > 12) { el.avoidDir = -el.avoidDir; el.stuck = 0; }
+          moveAround(el, (-edy / edist) * elfSpeed * el.avoidDir, (edx / edist) * elfSpeed * el.avoidDir, 9, 8);
+        } else {
+          el.stuck = 0;
+        }
+      }
+
+      // Elf steals prize if it gets there first
+      for (var p = prizes.length - 1; p >= 0; p--) {
+        var pr = prizes[p];
+        if (Math.abs(el.x - pr.x) < 8 && Math.abs(el.y - pr.y) < 8) {
+          elfScore++;
+          spawnParticles(pr.x + 4, pr.y + 3, '#dd3344', 10);
+          tone(240, 0.15, 'sawtooth');
+          prizes.splice(p, 1);
+        }
+      }
+    }
+
+    for (var k = particles.length - 1; k >= 0; k--) {
+      particles[k].x += particles[k].vx;
+      particles[k].y += particles[k].vy;
+      particles[k].life--;
+      if (particles[k].life <= 0) particles.splice(k, 1);
+    }
+  }
+
+  function draw() {
+    // Meadow background
+    ctx.fillStyle = '#25522d';
+    ctx.fillRect(0, 0, COLS, ROWS);
+    ctx.fillStyle = '#2e6436';
+    for (var gx = 6; gx < COLS; gx += 16) {
+      for (var gy = 18; gy < ROWS; gy += 14) {
+        ctx.fillRect(gx, gy, 2, 1);
+      }
+    }
+
+    // Obstacles (trees & mountains)
+    for (var i = 0; i < OBSTACLES.length; i++) {
+      var o = OBSTACLES[i];
+      if (o.kind === 'tree') drawSprite(TREE, TREE_PAL, o.x, o.y, false);
+      else drawSprite(MOUNTAIN, MTN_PAL, o.x, o.y, false);
+    }
+
+    // Cotton candy targets
+    for (var c = 0; c < candies.length; c++) {
+      var cd = candies[c];
+      var bob = Math.sin(t * 3 + c) * 0.8;
+      drawSprite(CANDY, CANDY_PALS[cd.palIdx], cd.x, cd.y + bob, false);
+    }
+
+    // Prizes
+    for (var p = 0; p < prizes.length; p++) {
+      var pr = prizes[p];
+      var pb = Math.sin(t * 6 + p) * 1;
+      drawSprite(PRIZE, PRIZE_PAL, pr.x, pr.y + pb, false);
+    }
+
+    // Elves
+    for (var e = 0; e < elves.length; e++) {
+      drawSprite(ELF, ELF_PAL, elves[e].x, elves[e].y, false);
+    }
+
+    // Fairy
+    drawSprite(FAIRY, FAIRY_PAL, fairy.x, fairy.y + Math.sin(t * 5) * 0.5, fairy.flip);
+
+    // Arrows
+    for (var a = 0; a < arrows.length; a++) {
+      ctx.fillStyle = '#fff6a8';
+      ctx.fillRect(Math.round(arrows[a].x) - 1, Math.round(arrows[a].y) - 1, 2, 2);
+    }
+
+    // Particles
+    for (var k = 0; k < particles.length; k++) {
+      ctx.fillStyle = particles[k].col;
+      ctx.fillRect(Math.round(particles[k].x), Math.round(particles[k].y), 1, 1);
+    }
+
+    // Top HUD
+    ctx.fillStyle = '#140c22';
+    ctx.fillRect(2, 2, 28, 9);
+    ctx.fillStyle = '#ffe14d';
+    ctx.fillRect(2, 2, 28, 1);
+    ctx.fillRect(2, 10, 28, 1);
+    drawText('GAMES', 16, 4, '#ffe14d', 'center');
+
+    ctx.fillStyle = '#4a1838';
+    ctx.fillRect(33, 2, 33, 9);
+    ctx.fillStyle = '#ff77cc';
+    ctx.fillRect(33, 2, 33, 1);
+    ctx.fillRect(33, 10, 33, 1);
+    drawText('SHOOT!', 49, 4, '#ffffff', 'center');
+
+    drawText('YOU:' + score + ' ELF:' + elfScore, 126, 4, '#ffe14d', 'right');
+  }
+
+  var last = 0;
+  function loop(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    update(dt);
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sea Dragon</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #041020;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var SEABED = 84;
+  var CAGE = { x: 88, y: 28, w: 30, h: 36 };
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '0': [0x7,0x5,0x5,0x5,0x7],
+    '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7], '3': [0x7,0x1,0x7,0x1,0x7],
+    '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7], '6': [0x7,0x4,0x7,0x5,0x7],
+    '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7], '9': [0x7,0x5,0x7,0x1,0x7],
+    '!': [0x2,0x2,0x2,0x0,0x2], ':': [0x0,0x2,0x0,0x2,0x0], '-': [0x0,0x0,0x7,0x0,0x0],
+    ' ': [0x0,0x0,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align) {
+    txt = String(txt).toUpperCase();
+    var w = txt.length * 4 - 1;
+    var sx = align === 'center' ? Math.round(x - w / 2) : (align === 'right' ? x - w : x);
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) {
+            ctx.fillRect(sx + i * 4 + c, y + r, 1, 1);
+          }
+        }
+      }
+    }
+  }
+
+  var DRAGON = [
+    '....YY..........',
+    '...YYYY..GG.....',
+    '..GGGGG.GGGG....',
+    '..GGWBG.GGGG....',
+    '..GGGGGGGG......',
+    '...GGGGGG..OO...',
+    '..GGYYYYGG.OOO..',
+    '.GGYYYYYYGG.OO..',
+    'GGGGYYYYGGGG....',
+    '..GGGGGGGG......',
+    '...GG..GG.......',
+    '...OO..OO.......'
+  ];
+  var DRAGON_PAL = {
+    'G': '#44dd66',
+    'Y': '#ffe044',
+    'O': '#ff8822',
+    'W': '#ffffff',
+    'B': '#112233'
+  };
+
+  var TREX = [
+    '......TTTTTT....',
+    '.....TTTTTTTT...',
+    '.....TTTWBTTT...',
+    '.....TTTTTTTT...',
+    '.....TTTT.......',
+    '..FF.TTTTTTT....',
+    '.FFFTTTTTTTT....',
+    'TTTTTTTTTTT.TT..',
+    '.TTTTTTTTTT.....',
+    '..TTTTTTTT......',
+    '...TTT..TTT.....',
+    '...TT....TT.....',
+    '..LLL....LLL....'
+  ];
+  var TREX_PAL = {
+    'T': '#1b8a99',
+    'F': '#33d6cc',
+    'L': '#0e4c5c',
+    'W': '#ffffff',
+    'B': '#111122'
+  };
+  var TREX_HIT_PAL = {
+    'T': '#ff8888',
+    'F': '#ffffff',
+    'L': '#ff4444',
+    'W': '#ffffff',
+    'B': '#ff0000'
+  };
+
+  var MERMAID_SAD = [
+    '....YYYY....',
+    '...YYYYYY...',
+    '..YYPPPPYY..',
+    '..YYBPPBYY..',
+    '...YPPPPY...',
+    '....PPPP....',
+    '...CCBBCC...',
+    '...CCCCCC...',
+    '....TTTT....',
+    '....TTTT....',
+    '...TTTTTT...',
+    '..TT....TT..'
+  ];
+  var MERMAID_HAPPY = [
+    '....YYYY....',
+    '...YYYYYY...',
+    '..YYPPPPYY..',
+    '..YYWPPWYY..',
+    '...YPPPPY...',
+    '..P.PPPP.P..',
+    '...CCBBCC...',
+    '...CCCCCC...',
+    '....TTTT....',
+    '....TTTT....',
+    '...TTTTTT...',
+    '..TT....TT..'
+  ];
+  var MERMAID_PAL = {
+    'Y': '#ffd93d',
+    'P': '#ffc4a3',
+    'B': '#223344',
+    'W': '#115577',
+    'C': '#ff66aa',
+    'T': '#33e6cc'
+  };
+
+  function drawSprite(spr, pal, x, y, flipX) {
+    var h = spr.length;
+    var w = spr[0].length;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    for (var r = 0; r < h; r++) {
+      var row = spr[r];
+      for (var c = 0; c < w; c++) {
+        var ch = row.charAt(flipX ? (w - 1 - c) : c);
+        if (ch !== '.' && pal[ch]) {
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(rx + c, ry + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    } catch (e) {}
+  }
+
+  function playTone(freq, dur, type) {
+    try {
+      if (!audioCtx) return;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  var score = 0;
+  try {
+    score = parseInt(localStorage.getItem('seaTrexScore') || '0', 10) || 0;
+  } catch (e) { score = 0; }
+
+  var round = 1;
+  var t = 0;
+  var phase = 'battle'; // 'battle', 'show_seq', 'input_seq', 'beam', 'rescued'
+  var dragon = { x: 22, y: 46, tx: 22, ty: 46, flip: false, fireCd: 0 };
+  var trex = { x: 64, y: 48, vx: 0.18, vy: 0.12, hp: 3, maxHp: 3, hitFlash: 0, roarTimer: 0, alive: true };
+  var fireballs = [];
+  var particles = [];
+  var bubbles = [];
+  var hearts = [];
+  var seaweeds = [
+    { x: 8, h: 16 }, { x: 18, h: 12 }, { x: 35, h: 18 },
+    { x: 54, h: 11 }, { x: 76, h: 15 }, { x: 116, h: 19 }
+  ];
+
+  for (var b = 0; b < 14; b++) {
+    bubbles.push({
+      x: Math.random() * COLS,
+      y: Math.random() * SEABED,
+      sp: 0.12 + Math.random() * 0.22
+    });
+  }
+
+  var PEARL_COLORS = ['#ff5577', '#ffdd44', '#44eeff', '#bb66ff'];
+  var PEARL_FREQS = [392, 493.88, 587.33, 783.99];
+  var pearls = [];
+  var order = [];
+  var inputIdx = 0;
+  var showHintArrow = true;
+  var seqStep = 0;
+  var seqTimer = 0;
+  var activePearl = -1;
+  var beamTimer = 0;
+  var cageOpen = 0;
+  var mermaid = { x: CAGE.x + 9, y: CAGE.y + 14 };
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function setupRound() {
+    phase = 'battle';
+    dragon.x = 20; dragon.y = 46; dragon.tx = 20; dragon.ty = 46; dragon.flip = false;
+    trex.hp = round >= 3 ? 4 : 3;
+    trex.maxHp = trex.hp;
+    trex.x = 64; trex.y = 48;
+    trex.vx = 0.18 + Math.min(0.12, (round - 1) * 0.03);
+    trex.vy = 0.12 + Math.min(0.08, (round - 1) * 0.02);
+    trex.alive = true;
+    trex.hitFlash = 0;
+    trex.roarTimer = 30;
+    fireballs = [];
+    particles = [];
+    hearts = [];
+    cageOpen = 0;
+    beamTimer = 0;
+    mermaid.x = CAGE.x + 9;
+    mermaid.y = CAGE.y + 14;
+
+    var count = round >= 3 ? 4 : 3;
+    pearls = [];
+    var startX = count === 3 ? 28 : 22;
+    var stepX = count === 3 ? 26 : 26;
+    order = [];
+    for (var i = 0; i < count; i++) {
+      pearls.push({
+        x: startX + i * stepX,
+        y: 68,
+        col: PEARL_COLORS[i],
+        freq: PEARL_FREQS[i],
+        done: false,
+        glow: 0
+      });
+      order.push(i);
+    }
+    if (round >= 2) {
+      order = shuffle(order);
+    }
+    inputIdx = 0;
+    showHintArrow = round < 4;
+  }
+  setupRound();
+
+  function spawnParticles(x, y, col, n) {
+    for (var i = 0; i < n; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var sp = 0.4 + Math.random() * 1.4;
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        col: col,
+        life: 20 + Math.floor(Math.random() * 20)
+      });
+    }
+  }
+
+  function shootFire(targetX, targetY) {
+    if (dragon.fireCd > 0) return;
+    dragon.fireCd = 12;
+    var sx = dragon.x + (dragon.flip ? 0 : 15);
+    var sy = dragon.y + 4;
+    var dx = targetX - sx;
+    var dy = targetY - sy;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var speed = 2.6;
+    fireballs.push({
+      x: sx, y: sy,
+      vx: (dx / len) * speed,
+      vy: (dy / len) * speed,
+      life: 48
+    });
+    playTone(320, 0.12, 'sawtooth');
+    spawnParticles(sx, sy, '#ffaa22', 4);
+  }
+
+  function startPuzzle() {
+    inputIdx = 0;
+    if (round >= 4) {
+      phase = 'show_seq';
+      seqStep = 0;
+      seqTimer = 22;
+      activePearl = -1;
+      showHintArrow = false;
+    } else {
+      phase = 'input_seq';
+      showHintArrow = true;
+    }
+  }
+
+  function handlePointer(px, py, isDown) {
+    unlockAudio();
+    if (isDown && px >= 2 && px <= 31 && py >= 2 && py <= 12) {
+      window.location.href = 'index.html';
+      return;
+    }
+
+    if (phase === 'rescued' && isDown) {
+      if (px >= 34 && px <= 94 && py >= 64 && py <= 80) {
+        round++;
+        setupRound();
+      }
+      return;
+    }
+
+    if (phase === 'input_seq' && isDown) {
+      var targetIdx = order[inputIdx];
+      var targetPearl = pearls[targetIdx];
+      if (!targetPearl) return;
+      var dx = px - targetPearl.x;
+      var dy = py - targetPearl.y;
+      if (dx * dx + dy * dy <= 196) {
+        targetPearl.done = true;
+        targetPearl.glow = 20;
+        playTone(targetPearl.freq, 0.2, 'triangle');
+        spawnParticles(targetPearl.x, targetPearl.y, targetPearl.col, 10);
+        inputIdx++;
+        if (round >= 4) showHintArrow = false;
+        if (inputIdx >= order.length) {
+          phase = 'beam';
+          beamTimer = 54;
+          playTone(660, 0.35, 'sine');
+        }
+      } else {
+        // Gentle helper: turn on the bouncing arrow for this pearl without resetting!
+        showHintArrow = true;
+        targetPearl.glow = 14;
+        playTone(300, 0.08, 'sine');
+      }
+      return;
+    }
+
+    if (phase === 'battle') {
+      if (isDown && px >= 3 && px <= 34 && py >= 70 && py <= 83) {
+        var tx = trex.alive ? trex.x + 8 : CAGE.x + 15;
+        var ty = trex.alive ? trex.y + 6 : CAGE.y + 18;
+        dragon.flip = tx < dragon.x;
+        shootFire(tx, ty);
+        return;
+      }
+
+      if (isDown && trex.alive && px >= trex.x - 10 && px <= trex.x + 26 && py >= trex.y - 10 && py <= trex.y + 24) {
+        dragon.flip = trex.x < dragon.x;
+        shootFire(trex.x + 8, trex.y + 6);
+        return;
+      }
+
+      dragon.tx = Math.max(4, Math.min(COLS - 20, px - 8));
+      dragon.ty = Math.max(14, Math.min(SEABED - 14, py - 6));
+      dragon.flip = dragon.tx < dragon.x - 1;
+    }
+  }
+
+  function getPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    var clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return {
+      x: (clientX - rect.left) / scale,
+      y: (clientY - rect.top) / scale
+    };
+  }
+
+  var dragging = false;
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    dragging = true;
+    var p = getPos(e);
+    handlePointer(p.x, p.y, true);
+  }, false);
+  canvas.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    if (dragging) {
+      var p = getPos(e);
+      handlePointer(p.x, p.y, false);
+    }
+  }, false);
+  canvas.addEventListener('touchend', function (e) {
+    e.preventDefault();
+    dragging = false;
+  }, false);
+  canvas.addEventListener('mousedown', function (e) {
+    dragging = true;
+    var p = getPos(e);
+    handlePointer(p.x, p.y, true);
+  }, false);
+  canvas.addEventListener('mousemove', function (e) {
+    if (dragging) {
+      var p = getPos(e);
+      handlePointer(p.x, p.y, false);
+    }
+  }, false);
+  canvas.addEventListener('mouseup', function () {
+    dragging = false;
+  }, false);
+
+  function update() {
+    t += 0.05;
+
+    dragon.x += (dragon.tx - dragon.x) * 0.14;
+    dragon.y += (dragon.ty - dragon.y) * 0.14;
+    if (dragon.fireCd > 0) dragon.fireCd--;
+
+    for (var i = 0; i < bubbles.length; i++) {
+      bubbles[i].y -= bubbles[i].sp;
+      if (bubbles[i].y < 10) {
+        bubbles[i].y = SEABED - 2;
+        bubbles[i].x = Math.random() * COLS;
+      }
+    }
+
+    if (phase === 'battle' && trex.alive) {
+      trex.x += trex.vx;
+      trex.y += trex.vy + Math.sin(t * 1.5) * 0.08;
+      if (trex.x < 46 || trex.x > 74) trex.vx = -trex.vx;
+      if (trex.y < 22 || trex.y > 58) trex.vy = -trex.vy;
+      if (trex.hitFlash > 0) trex.hitFlash--;
+      if (trex.roarTimer > 0) trex.roarTimer--;
+    }
+
+    for (var f = fireballs.length - 1; f >= 0; f--) {
+      var fb = fireballs[f];
+      fb.x += fb.vx;
+      fb.y += fb.vy;
+      fb.life--;
+      if (Math.random() < 0.5) {
+        particles.push({ x: fb.x, y: fb.y, vx: 0, vy: -0.2, col: '#ffdd44', life: 8 });
+      }
+      if (trex.alive && fb.x >= trex.x - 2 && fb.x <= trex.x + 18 && fb.y >= trex.y - 2 && fb.y <= trex.y + 15) {
+        fireballs.splice(f, 1);
+        trex.hp--;
+        trex.hitFlash = 10;
+        trex.roarTimer = 25;
+        playTone(220, 0.14, 'square');
+        spawnParticles(fb.x, fb.y, '#ff5522', 8);
+        if (trex.hp <= 0) {
+          trex.alive = false;
+          score++;
+          try { localStorage.setItem('seaTrexScore', String(score)); } catch (e) {}
+          spawnParticles(trex.x + 8, trex.y + 6, '#33ffcc', 18);
+          spawnParticles(trex.x + 8, trex.y + 6, '#ffdd44', 12);
+          playTone(523, 0.25, 'triangle');
+          startPuzzle();
+        }
+        continue;
+      }
+      if (fb.life <= 0 || fb.x < 0 || fb.x > COLS || fb.y < 0 || fb.y > SEABED) {
+        fireballs.splice(f, 1);
+      }
+    }
+
+    if (phase === 'show_seq') {
+      seqTimer--;
+      if (seqTimer <= 0) {
+        if (activePearl === -1 && seqStep < order.length) {
+          activePearl = order[seqStep];
+          pearls[activePearl].glow = 20;
+          playTone(pearls[activePearl].freq, 0.18, 'triangle');
+          seqTimer = 20;
+        } else {
+          activePearl = -1;
+          seqStep++;
+          if (seqStep >= order.length) {
+            phase = 'input_seq';
+          } else {
+            seqTimer = 10;
+          }
+        }
+      }
+    }
+
+    for (var p = 0; p < pearls.length; p++) {
+      if (pearls[p].glow > 0) pearls[p].glow--;
+    }
+
+    if (phase === 'beam') {
+      dragon.tx = 32;
+      dragon.ty = 40;
+      dragon.flip = false;
+      beamTimer--;
+      cageOpen = Math.min(1, cageOpen + 0.03);
+      if (beamTimer % 4 === 0) {
+        spawnParticles(CAGE.x + 6, CAGE.y + 18, '#ffdd44', 3);
+      }
+      if (beamTimer <= 0) {
+        phase = 'rescued';
+        spawnParticles(mermaid.x + 6, mermaid.y + 6, '#ff77cc', 16);
+        playTone(784, 0.3, 'sine');
+      }
+    }
+
+    if (phase === 'rescued') {
+      mermaid.y = CAGE.y + 10 + Math.sin(t * 2.5) * 2;
+      mermaid.x += (74 - mermaid.x) * 0.04;
+      if (Math.random() < 0.15) {
+        hearts.push({ x: mermaid.x + 4 + Math.random() * 8, y: mermaid.y, life: 36 });
+      }
+    }
+
+    for (var h = hearts.length - 1; h >= 0; h--) {
+      hearts[h].y -= 0.25;
+      hearts[h].life--;
+      if (hearts[h].life <= 0) hearts.splice(h, 1);
+    }
+
+    for (var k = particles.length - 1; k >= 0; k--) {
+      var pt = particles[k];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.life--;
+      if (pt.life <= 0) particles.splice(k, 1);
+    }
+  }
+
+  function draw() {
+    var grad = ctx.createLinearGradient(0, 0, 0, ROWS);
+    grad.addColorStop(0, '#0a3a66');
+    grad.addColorStop(0.6, '#072448');
+    grad.addColorStop(1, '#041226');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, COLS, ROWS);
+
+    ctx.fillStyle = 'rgba(100,220,255,0.06)';
+    for (var r = 0; r < 3; r++) {
+      var rx = 18 + r * 38 + Math.sin(t * 0.5 + r) * 3;
+      ctx.fillRect(Math.round(rx), 0, 8, SEABED);
+    }
+
+    ctx.fillStyle = '#c2a266';
+    ctx.fillRect(0, SEABED, COLS, ROWS - SEABED);
+    ctx.fillStyle = '#a48349';
+    ctx.fillRect(0, SEABED, COLS, 2);
+
+    for (var s = 0; s < seaweeds.length; s++) {
+      var sw = seaweeds[s];
+      ctx.fillStyle = '#22aa66';
+      for (var y = 0; y < sw.h; y += 2) {
+        var off = Math.round(Math.sin(t * 1.5 + y * 0.3 + s) * 1.2);
+        ctx.fillRect(sw.x + off, SEABED - y - 2, 2, 2);
+      }
+    }
+
+    ctx.fillStyle = '#88eeff';
+    for (var b = 0; b < bubbles.length; b++) {
+      ctx.fillRect(Math.round(bubbles[b].x), Math.round(bubbles[b].y), 1, 1);
+    }
+
+    var mSpr = phase === 'rescued' ? MERMAID_HAPPY : MERMAID_SAD;
+    drawSprite(mSpr, MERMAID_PAL, mermaid.x, mermaid.y, false);
+
+    var barLift = Math.round(cageOpen * 26);
+    ctx.fillStyle = '#778899';
+    ctx.fillRect(CAGE.x, CAGE.y, CAGE.w, 2);
+    ctx.fillRect(CAGE.x, CAGE.y + CAGE.h - 2, CAGE.w, 2);
+    for (var bx = CAGE.x; bx <= CAGE.x + CAGE.w - 2; bx += 5) {
+      var bh = Math.max(0, CAGE.h - barLift);
+      if (bh > 0) ctx.fillRect(bx, CAGE.y, 1, bh);
+    }
+
+    if (phase === 'beam') {
+      var beamCols = ['#ff4455', '#ffaa22', '#ffee44', '#44ee77', '#44bbff'];
+      var bx0 = Math.round(dragon.x + 15);
+      var by0 = Math.round(dragon.y + 4);
+      for (var c = 0; c < beamCols.length; c++) {
+        ctx.fillStyle = beamCols[c];
+        ctx.fillRect(bx0, by0 + c - 2, CAGE.x - bx0 + 4, 1);
+      }
+    }
+
+    if (trex.alive) {
+      var tPal = trex.hitFlash > 0 ? TREX_HIT_PAL : TREX_PAL;
+      drawSprite(TREX, tPal, trex.x, trex.y, true);
+      ctx.fillStyle = '#112233';
+      ctx.fillRect(Math.round(trex.x), Math.round(trex.y) - 4, 16, 2);
+      ctx.fillStyle = '#ff5555';
+      ctx.fillRect(Math.round(trex.x), Math.round(trex.y) - 4, Math.round(16 * (trex.hp / trex.maxHp)), 2);
+      if (trex.roarTimer > 0) {
+        drawText('ROAR!', Math.round(trex.x + 8), Math.round(trex.y - 10), '#ffdd44', 'center');
+      }
+    }
+
+    var bob = Math.sin(t * 3) * 1.2;
+    drawSprite(DRAGON, DRAGON_PAL, dragon.x, dragon.y + bob, dragon.flip);
+
+    for (var f = 0; f < fireballs.length; f++) {
+      ctx.fillStyle = '#ff6622';
+      ctx.fillRect(Math.round(fireballs[f].x) - 1, Math.round(fireballs[f].y) - 1, 3, 3);
+      ctx.fillStyle = '#ffee55';
+      ctx.fillRect(Math.round(fireballs[f].x), Math.round(fireballs[f].y), 1, 1);
+    }
+
+    if (phase === 'show_seq' || phase === 'input_seq') {
+      var msg = phase === 'show_seq' ? 'WATCH PEARLS!' : (showHintArrow ? 'TAP THE GLOWING PEARL!' : 'TAP IN ORDER!');
+      drawText(msg, 64, 16, '#ffee66', 'center');
+      for (var p = 0; p < pearls.length; p++) {
+        var pr = pearls[p];
+        var isTarget = (phase === 'input_seq' && p === order[inputIdx]);
+        var isFlashing = (phase === 'show_seq' && p === activePearl);
+        var showArrow = isTarget && showHintArrow;
+        var pulse = (showArrow && Math.sin(t * 5) > 0) || isFlashing || pr.glow > 0;
+
+        if (showArrow) {
+          var ay = pr.y - 15 + Math.round(Math.sin(t * 6) * 2);
+          ctx.fillStyle = '#ffee44';
+          ctx.fillRect(pr.x - 1, ay - 3, 2, 4);
+          ctx.fillRect(pr.x - 3, ay, 6, 1);
+          ctx.fillRect(pr.x - 2, ay + 1, 4, 1);
+          ctx.fillRect(pr.x - 1, ay + 2, 2, 1);
+        }
+
+        if (pulse || showArrow) {
+          ctx.fillStyle = pulse ? '#ffffff' : '#ffee44';
+          ctx.fillRect(pr.x - 8, pr.y - 8, 16, 16);
+        } else if (pr.done) {
+          ctx.fillStyle = '#55ee77';
+          ctx.fillRect(pr.x - 7, pr.y - 7, 14, 14);
+        }
+
+        ctx.fillStyle = pr.col;
+        ctx.fillRect(pr.x - 6, pr.y - 5, 12, 10);
+        ctx.fillRect(pr.x - 5, pr.y - 6, 10, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(pr.x - 3, pr.y - 3, 3, 3);
+
+        // Show step number on each pearl during rounds 1-3 or once solved
+        var stepNum = order.indexOf(p) + 1;
+        if (round < 4 || pr.done) {
+          drawText(String(stepNum), pr.x, pr.y + 9, showArrow ? '#ffee44' : '#ffffff', 'center');
+        }
+      }
+    }
+
+    for (var h = 0; h < hearts.length; h++) {
+      ctx.fillStyle = '#ff66aa';
+      ctx.fillRect(Math.round(hearts[h].x), Math.round(hearts[h].y), 2, 2);
+    }
+    if (phase === 'rescued') {
+      drawText('YAY! FREE!', 64, 18, '#ffdd44', 'center');
+      ctx.fillStyle = '#1b6688';
+      ctx.fillRect(34, 64, 60, 16);
+      ctx.strokeStyle = '#66eeff';
+      ctx.strokeRect(34.5, 64.5, 59, 15);
+      drawText('NEXT ROUND', 64, 70, '#ffffff', 'center');
+    }
+
+    for (var k = 0; k < particles.length; k++) {
+      ctx.fillStyle = particles[k].col;
+      ctx.fillRect(Math.round(particles[k].x), Math.round(particles[k].y), 1, 1);
+    }
+
+    ctx.fillStyle = '#102a44';
+    ctx.fillRect(2, 2, 28, 9);
+    ctx.fillStyle = '#44aadd';
+    ctx.fillRect(2, 2, 28, 1);
+    ctx.fillRect(2, 10, 28, 1);
+    drawText('GAMES', 16, 4, '#ffffff', 'center');
+
+    drawText('R' + round + ' S:' + score, 125, 4, '#ffdd44', 'right');
+
+    if (phase === 'battle') {
+      ctx.fillStyle = '#aa2211';
+      ctx.fillRect(3, 70, 31, 13);
+      ctx.fillStyle = '#ff8833';
+      ctx.fillRect(3, 70, 31, 1);
+      ctx.fillRect(3, 82, 31, 1);
+      drawText('FIRE!', 18, 74, '#ffffff', 'center');
+      drawText('TAP REX OR FIRE', 64, 88, '#eef6ff', 'center');
+    }
+  }
+
+  function loop() {
+    update();
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

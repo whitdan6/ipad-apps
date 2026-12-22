@@ -1,0 +1,3 @@
+#ifndef IOS_SHIM_UBUNTU_ACCEL_H
+#define IOS_SHIM_UBUNTU_ACCEL_H
+#endif

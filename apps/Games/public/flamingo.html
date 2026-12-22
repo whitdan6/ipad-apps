@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Flamingo Run</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a2840;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '0': [0x7,0x5,0x5,0x5,0x7],
+    '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7], '3': [0x7,0x1,0x7,0x1,0x7],
+    '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7], '6': [0x7,0x4,0x7,0x5,0x7],
+    '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7], '9': [0x7,0x5,0x7,0x1,0x7],
+    '!': [0x2,0x2,0x2,0x0,0x2], ':': [0x0,0x2,0x0,0x2,0x0], ' ': [0x0,0x0,0x0,0x0,0x0],
+    '-': [0x0,0x0,0x7,0x0,0x0], "'": [0x2,0x2,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align) {
+    txt = String(txt).toUpperCase();
+    var w = txt.length * 4 - 1;
+    var sx = align === 'center' ? Math.round(x - w / 2) : (align === 'right' ? x - w : x);
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) ctx.fillRect(sx + i * 4 + c, y + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function tone(freq, dur, type) {
+    try {
+      if (!audioCtx) return;
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.07, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // 3-lane Temple Run–style endless runner
+  var LANES = 3;
+  var LANE_X = [32, 56, 80]; // center x of each lane
+  var PATH_TOP = 14;
+  var PATH_BOT = 90;
+  var PLAYER_Y = 72;
+
+  var lane = 1;
+  var targetLane = 1;
+  var laneX = LANE_X[1];
+  var jumpT = 0;
+  var slideT = 0;
+  var invuln = 0;
+  var cool = 0;
+  var speed = 48;
+  var dist = 0;
+  var score = 0;
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('flamingoRunBest') || '0', 10) || 0; } catch (e) { best = 0; }
+  var dead = false;
+  var started = false;
+  var obstacles = [];
+  var pickups = [];
+  var particles = [];
+  var trees = [];
+  var spawnDist = 0;
+  var nextSpawn = 90;
+  var t = 0;
+  var swipeStart = null;
+  var swipeHintT = 5;
+  var bob = 0;
+  var scoreBonus = 0;
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function irand(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+  function spawnParticles(px, py, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var s = 0.4 + Math.random() * 1.4;
+      particles.push({
+        x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        col: col, life: 8 + Math.floor(Math.random() * 10)
+      });
+    }
+  }
+
+  function resetGame() {
+    lane = 1;
+    targetLane = 1;
+    laneX = LANE_X[1];
+    jumpT = 0;
+    slideT = 0;
+    invuln = 0;
+    cool = 0;
+    speed = 48;
+    dist = 0;
+    score = 0;
+    dead = false;
+    started = false;
+    obstacles = [];
+    pickups = [];
+    particles = [];
+    trees = [];
+    spawnDist = 0;
+    nextSpawn = 70;
+    swipeHintT = 5;
+    bob = 0;
+    scoreBonus = 0;
+    // Side trees for atmosphere
+    var i;
+    for (i = 0; i < 8; i++) {
+      trees.push({ y: PATH_TOP + i * 12, side: i % 2 === 0 ? -1 : 1, h: 8 + (i % 3) * 2 });
+    }
+  }
+  resetGame();
+
+  function spawnRow() {
+    var pattern = irand(0, 8);
+    var gapLane, blockLane, i, ln;
+    // Always leave at least one free lane
+    if (pattern <= 2) {
+      // Single rock/log in one lane
+      ln = irand(0, 2);
+      obstacles.push({ lane: ln, y: PATH_TOP - 8, kind: Math.random() < 0.5 ? 'rock' : 'log', hit: false });
+    } else if (pattern <= 4) {
+      // Two blocks — one gap
+      gapLane = irand(0, 2);
+      for (i = 0; i < 3; i++) {
+        if (i !== gapLane) {
+          obstacles.push({ lane: i, y: PATH_TOP - 8, kind: i % 2 ? 'rock' : 'bush', hit: false });
+        }
+      }
+    } else if (pattern === 5) {
+      // Low barrier — jump over
+      ln = irand(0, 2);
+      obstacles.push({ lane: ln, y: PATH_TOP - 8, kind: 'low', hit: false });
+    } else if (pattern === 6) {
+      // High vine / bird — slide under
+      ln = irand(0, 2);
+      obstacles.push({ lane: ln, y: PATH_TOP - 8, kind: 'high', hit: false });
+    } else {
+      // Mixed: one jump, one side block
+      blockLane = irand(0, 2);
+      obstacles.push({ lane: blockLane, y: PATH_TOP - 8, kind: 'rock', hit: false });
+      ln = (blockLane + 1 + irand(0, 1)) % 3;
+      if (ln === blockLane) ln = (blockLane + 1) % 3;
+      obstacles.push({ lane: ln, y: PATH_TOP - 8, kind: Math.random() < 0.5 ? 'low' : 'high', hit: false });
+    }
+
+    // Fish / shrimp pickups in free lanes
+    if (Math.random() < 0.55) {
+      var free = [];
+      for (i = 0; i < 3; i++) {
+        var blocked = false;
+        for (var j = 0; j < obstacles.length; j++) {
+          if (obstacles[j].y < PATH_TOP && obstacles[j].lane === i &&
+              (obstacles[j].kind === 'rock' || obstacles[j].kind === 'log' || obstacles[j].kind === 'bush')) {
+            blocked = true;
+          }
+        }
+        if (!blocked) free.push(i);
+      }
+      if (free.length) {
+        ln = free[irand(0, free.length - 1)];
+        pickups.push({
+          lane: ln, y: PATH_TOP - 14,
+          kind: Math.random() < 0.3 ? 'shrimp' : 'fish',
+          got: false
+        });
+      }
+    }
+  }
+
+  function loseLife(msg) {
+    if (invuln > 0 || dead) return;
+    dead = true;
+    tone(140, 0.28, 'sawtooth');
+    spawnParticles(laneX, PLAYER_Y, '#ff88aa', 16);
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem('flamingoRunBest', String(best)); } catch (e) {}
+    }
+  }
+
+  function tryLane(dir) {
+    if (dead || cool > 0) return;
+    var nl = targetLane + dir;
+    if (nl < 0 || nl > 2) return;
+    targetLane = nl;
+    cool = 0.08;
+    tone(440 + dir * 40, 0.05, 'square');
+  }
+
+  function tryJump() {
+    if (dead || jumpT > 0 || slideT > 0 || cool > 0) return;
+    jumpT = 0.42;
+    cool = 0.1;
+    tone(660, 0.07, 'triangle');
+  }
+
+  function trySlide() {
+    if (dead || jumpT > 0 || slideT > 0 || cool > 0) return;
+    slideT = 0.45;
+    cool = 0.1;
+    tone(280, 0.08, 'sine');
+  }
+
+  function update(dt) {
+    t += dt;
+    bob += dt * 8;
+    if (cool > 0) cool -= dt;
+    if (invuln > 0) invuln -= dt;
+    if (swipeHintT > 0) swipeHintT -= dt;
+
+    var i, o, p;
+    for (i = particles.length - 1; i >= 0; i--) {
+      particles[i].x += particles[i].vx;
+      particles[i].y += particles[i].vy;
+      particles[i].life--;
+      if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+
+    // Smooth lane lerp
+    var wantX = LANE_X[targetLane];
+    laneX += (wantX - laneX) * Math.min(1, dt * 14);
+    if (Math.abs(laneX - wantX) < 0.5) {
+      laneX = wantX;
+      lane = targetLane;
+    }
+
+    if (jumpT > 0) {
+      jumpT -= dt;
+      if (jumpT < 0) jumpT = 0;
+    }
+    if (slideT > 0) {
+      slideT -= dt;
+      if (slideT < 0) slideT = 0;
+    }
+
+    if (dead || !started) return;
+
+    // Ramp speed gently
+    speed = Math.min(110, 48 + dist * 0.012);
+    var move = speed * dt;
+    dist += move;
+    score = Math.floor(dist / 4) + scoreBonus;
+    spawnDist += move;
+
+    if (spawnDist >= nextSpawn) {
+      spawnDist = 0;
+      nextSpawn = Math.max(42, 78 - dist * 0.008) + rand(0, 18);
+      spawnRow();
+    }
+
+    // Scroll trees
+    for (i = 0; i < trees.length; i++) {
+      trees[i].y += move;
+      if (trees[i].y > PATH_BOT + 4) {
+        trees[i].y = PATH_TOP - 10;
+        trees[i].h = 8 + irand(0, 4);
+      }
+    }
+
+    // Scroll obstacles
+    for (i = obstacles.length - 1; i >= 0; i--) {
+      o = obstacles[i];
+      o.y += move;
+      if (o.y > PATH_BOT + 12) {
+        obstacles.splice(i, 1);
+        continue;
+      }
+      if (!o.hit && (o.lane === lane || o.lane === targetLane) && Math.abs(laneX - LANE_X[o.lane]) < 8) {
+        var sliding = slideT > 0;
+        var jumping = jumpT > 0.08;
+        var near = o.y > PLAYER_Y - 10 && o.y < PLAYER_Y + 10;
+        if (!near) continue;
+        var collide = false;
+        if (o.kind === 'low') {
+          if (!jumping) collide = true;
+        } else if (o.kind === 'high') {
+          if (!sliding) collide = true;
+        } else {
+          // rock / log / bush — jump clears if timed, slide does not
+          if (!jumping) collide = true;
+        }
+        if (collide) {
+          o.hit = true;
+          loseLife();
+        }
+      }
+    }
+
+    // Pickups
+    for (i = pickups.length - 1; i >= 0; i--) {
+      p = pickups[i];
+      p.y += move;
+      if (p.y > PATH_BOT + 8) {
+        pickups.splice(i, 1);
+        continue;
+      }
+      if (!p.got && p.lane === lane && Math.abs(laneX - LANE_X[lane]) < 3) {
+        if (p.y > PLAYER_Y - 8 && p.y < PLAYER_Y + 8) {
+          p.got = true;
+          var add = p.kind === 'shrimp' ? 25 : 10;
+          scoreBonus += add;
+          tone(p.kind === 'shrimp' ? 880 : 720, 0.08, 'triangle');
+          spawnParticles(LANE_X[p.lane], p.y, p.kind === 'shrimp' ? '#ffcc66' : '#66ddff', 8);
+          pickups.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  function drawSky() {
+    ctx.fillStyle = '#1a2840';
+    ctx.fillRect(0, 0, COLS, ROWS);
+    // Soft dusk gradient bands
+    ctx.fillStyle = '#243656';
+    ctx.fillRect(0, 0, COLS, 28);
+    ctx.fillStyle = '#2e4060';
+    ctx.fillRect(0, 0, COLS, 14);
+    // Sun
+    ctx.fillStyle = '#ffaa66';
+    ctx.fillRect(100, 6, 6, 6);
+    ctx.fillStyle = '#ffcc88';
+    ctx.fillRect(101, 7, 4, 4);
+  }
+
+  function drawPath() {
+    // Jungle sides
+    ctx.fillStyle = '#1a3a28';
+    ctx.fillRect(0, PATH_TOP, 22, PATH_BOT - PATH_TOP);
+    ctx.fillRect(106, PATH_TOP, 22, PATH_BOT - PATH_TOP);
+    ctx.fillStyle = '#245838';
+    ctx.fillRect(18, PATH_TOP, 6, PATH_BOT - PATH_TOP);
+    ctx.fillRect(104, PATH_TOP, 6, PATH_BOT - PATH_TOP);
+
+    // Path
+    ctx.fillStyle = '#c4a06a';
+    ctx.fillRect(24, PATH_TOP, 80, PATH_BOT - PATH_TOP);
+    // Lane stripes
+    ctx.fillStyle = '#a88850';
+    ctx.fillRect(43, PATH_TOP, 2, PATH_BOT - PATH_TOP);
+    ctx.fillRect(67, PATH_TOP, 2, PATH_BOT - PATH_TOP);
+    ctx.fillRect(91, PATH_TOP, 2, PATH_BOT - PATH_TOP);
+    // Scroll dashes
+    var dashOff = Math.floor(dist) % 10;
+    var y;
+    ctx.fillStyle = '#d8b878';
+    for (y = PATH_TOP - dashOff; y < PATH_BOT; y += 10) {
+      if (y < PATH_TOP) continue;
+      ctx.fillRect(55, y, 2, 4);
+      ctx.fillRect(79, y, 2, 4);
+    }
+  }
+
+  function drawTree(tr) {
+    var x = tr.side < 0 ? 6 : 112;
+    var y = Math.round(tr.y);
+    ctx.fillStyle = '#5a3a20';
+    ctx.fillRect(x + 3, y, 2, tr.h);
+    ctx.fillStyle = '#2d8a44';
+    ctx.fillRect(x, y - 4, 8, 6);
+    ctx.fillStyle = '#3aaa55';
+    ctx.fillRect(x + 1, y - 5, 6, 3);
+  }
+
+  function drawObstacle(o) {
+    var x = LANE_X[o.lane];
+    var y = Math.round(o.y);
+    if (o.kind === 'rock') {
+      ctx.fillStyle = '#6a6a78';
+      ctx.fillRect(x - 6, y - 4, 12, 8);
+      ctx.fillStyle = '#8a8a98';
+      ctx.fillRect(x - 4, y - 5, 8, 3);
+      ctx.fillStyle = '#4a4a58';
+      ctx.fillRect(x - 5, y + 2, 10, 2);
+    } else if (o.kind === 'log') {
+      ctx.fillStyle = '#8a5530';
+      ctx.fillRect(x - 7, y - 3, 14, 6);
+      ctx.fillStyle = '#aa7744';
+      ctx.fillRect(x - 6, y - 2, 12, 2);
+      ctx.fillStyle = '#5a3318';
+      ctx.fillRect(x - 1, y - 2, 2, 4);
+    } else if (o.kind === 'bush') {
+      ctx.fillStyle = '#2d8a44';
+      ctx.fillRect(x - 6, y - 3, 12, 7);
+      ctx.fillStyle = '#44aa55';
+      ctx.fillRect(x - 4, y - 5, 8, 4);
+      ctx.fillStyle = '#ff6688';
+      ctx.fillRect(x - 2, y - 1, 2, 2);
+      ctx.fillRect(x + 2, y, 2, 2);
+    } else if (o.kind === 'low') {
+      // Jump over — stump / turtle
+      ctx.fillStyle = '#448866';
+      ctx.fillRect(x - 7, y, 14, 5);
+      ctx.fillStyle = '#66aa88';
+      ctx.fillRect(x - 5, y - 2, 10, 3);
+      ctx.fillStyle = '#224433';
+      ctx.fillRect(x - 2, y + 1, 1, 1);
+      ctx.fillRect(x + 2, y + 1, 1, 1);
+    } else if (o.kind === 'high') {
+      // Slide under — hanging vines
+      ctx.fillStyle = '#2d8a44';
+      ctx.fillRect(x - 1, y - 14, 2, 12);
+      ctx.fillRect(x - 5, y - 14, 2, 10);
+      ctx.fillRect(x + 3, y - 14, 2, 11);
+      ctx.fillStyle = '#55cc66';
+      ctx.fillRect(x - 6, y - 4, 4, 3);
+      ctx.fillRect(x + 2, y - 3, 4, 3);
+    }
+  }
+
+  function drawPickup(p) {
+    var x = LANE_X[p.lane];
+    var y = Math.round(p.y + Math.sin(t * 6 + p.lane) * 1.5);
+    if (p.kind === 'shrimp') {
+      ctx.fillStyle = '#ff8855';
+      ctx.fillRect(x - 3, y - 2, 6, 3);
+      ctx.fillStyle = '#ffaa77';
+      ctx.fillRect(x + 2, y - 3, 2, 2);
+      ctx.fillStyle = '#ffdd88';
+      ctx.fillRect(x - 4, y - 1, 1, 1);
+    } else {
+      ctx.fillStyle = '#55aadd';
+      ctx.fillRect(x - 4, y - 2, 8, 4);
+      ctx.fillStyle = '#88ccff';
+      ctx.fillRect(x - 3, y - 1, 4, 2);
+      ctx.fillStyle = '#224466';
+      ctx.fillRect(x + 2, y - 1, 1, 1);
+      ctx.fillStyle = '#ff6688';
+      ctx.fillRect(x - 4, y, 1, 1);
+    }
+  }
+
+  function drawFlamingo() {
+    if (invuln > 0 && Math.floor(t * 12) % 2 === 0) return;
+    var jumpH = jumpT > 0 ? Math.sin(Math.min(1, jumpT / 0.42) * Math.PI) * 14 : 0;
+    var x = Math.round(laneX);
+    var y = Math.round(PLAYER_Y - jumpH);
+    var sliding = slideT > 0;
+    var legBob = sliding ? 0 : Math.sin(bob) * 1.5;
+
+    if (sliding) {
+      // Flat flamingo
+      ctx.fillStyle = '#ff6b9a';
+      ctx.fillRect(x - 8, y + 4, 14, 5);
+      ctx.fillStyle = '#ff8ab0';
+      ctx.fillRect(x + 4, y + 3, 5, 4);
+      ctx.fillStyle = '#ffcc66';
+      ctx.fillRect(x + 8, y + 4, 3, 2);
+      ctx.fillStyle = '#224422';
+      ctx.fillRect(x + 7, y + 4, 1, 1);
+      // Legs tucked
+      ctx.fillStyle = '#ee5577';
+      ctx.fillRect(x - 4, y + 8, 6, 2);
+    } else {
+      // Body
+      ctx.fillStyle = '#ff6b9a';
+      ctx.fillRect(x - 5, y - 2, 9, 7);
+      ctx.fillStyle = '#ff8ab0';
+      ctx.fillRect(x - 4, y - 1, 6, 4);
+      // Neck + head
+      ctx.fillStyle = '#ff6b9a';
+      ctx.fillRect(x + 3, y - 8, 2, 7);
+      ctx.fillRect(x + 3, y - 10, 5, 3);
+      // Beak
+      ctx.fillStyle = '#ffcc66';
+      ctx.fillRect(x + 7, y - 9, 3, 2);
+      // Eye
+      ctx.fillStyle = '#224422';
+      ctx.fillRect(x + 5, y - 9, 1, 1);
+      // Wing
+      ctx.fillStyle = '#ee5577';
+      ctx.fillRect(x - 6, y, 4, 3);
+      // Legs
+      ctx.fillStyle = '#ee5577';
+      ctx.fillRect(x - 2, y + 5, 1, 5 + Math.round(legBob));
+      ctx.fillRect(x + 2, y + 5, 1, 5 - Math.round(legBob));
+      // Feet
+      ctx.fillStyle = '#cc4466';
+      ctx.fillRect(x - 3, y + 9 + Math.round(legBob), 3, 1);
+      ctx.fillRect(x + 1, y + 9 - Math.round(legBob), 3, 1);
+    }
+
+    // Dust when running
+    if (started && !dead && jumpT <= 0 && Math.floor(t * 10) % 3 === 0) {
+      ctx.fillStyle = '#d8b878';
+      ctx.fillRect(x - 6, y + 10, 2, 1);
+    }
+  }
+
+  function draw() {
+    drawSky();
+    drawPath();
+
+    var i;
+    for (i = 0; i < trees.length; i++) drawTree(trees[i]);
+    for (i = 0; i < obstacles.length; i++) drawObstacle(obstacles[i]);
+    for (i = 0; i < pickups.length; i++) drawPickup(pickups[i]);
+
+    if (!dead || invuln > 0) drawFlamingo();
+
+    for (i = 0; i < particles.length; i++) {
+      ctx.fillStyle = particles[i].col;
+      ctx.fillRect(Math.round(particles[i].x), Math.round(particles[i].y), 1, 1);
+    }
+
+    // HUD — GAMES button
+    ctx.fillStyle = '#140c22';
+    ctx.fillRect(2, 2, 28, 9);
+    ctx.fillStyle = '#ffe14d';
+    ctx.fillRect(2, 2, 28, 1);
+    ctx.fillRect(2, 10, 28, 1);
+    drawText('GAMES', 16, 4, '#ffe14d', 'center');
+
+    drawText('S:' + score, 48, 4, '#ffdd44', 'left');
+    drawText('BEST:' + best, 88, 4, '#88eef8', 'left');
+
+    if (!started && !dead) {
+      ctx.fillStyle = 'rgba(10,20,40,0.55)';
+      ctx.fillRect(18, 34, 92, 28);
+      drawText('FLAMINGO RUN', 64, 40, '#ff8ab0', 'center');
+      drawText('SWIPE TO START', 64, 52, '#ffdd88', 'center');
+    }
+
+    if (started && !dead && swipeHintT > 0) {
+      drawText('LR LANES  UP JUMP  DOWN SLIDE', 64, 88, '#6688aa', 'center');
+    }
+
+    if (dead) {
+      ctx.fillStyle = 'rgba(10,20,40,0.85)';
+      ctx.fillRect(22, 28, 84, 46);
+      ctx.strokeStyle = '#ff8ab0';
+      ctx.strokeRect(22.5, 28.5, 83, 45);
+      drawText('OOPS!', 64, 36, '#ff7788', 'center');
+      drawText('SCORE:' + score, 64, 46, '#ffdd44', 'center');
+      ctx.fillStyle = '#5a2848';
+      ctx.fillRect(34, 54, 60, 14);
+      ctx.strokeStyle = '#ff8ab0';
+      ctx.strokeRect(34.5, 54.5, 59, 13);
+      drawText('PLAY AGAIN', 64, 58, '#ffffff', 'center');
+    }
+  }
+
+  function getPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var cx, cy;
+    if (evt.touches && evt.touches[0]) {
+      cx = evt.touches[0].clientX;
+      cy = evt.touches[0].clientY;
+    } else if (evt.changedTouches && evt.changedTouches[0]) {
+      cx = evt.changedTouches[0].clientX;
+      cy = evt.changedTouches[0].clientY;
+    } else {
+      cx = evt.clientX;
+      cy = evt.clientY;
+    }
+    return { x: (cx - rect.left) / scale, y: (cy - rect.top) / scale };
+  }
+
+  function beginRun() {
+    if (!started && !dead) {
+      started = true;
+      scoreBonus = 0;
+      tone(523, 0.08, 'triangle');
+      tone(659, 0.1, 'triangle');
+    }
+  }
+
+  function onStart(p) {
+    unlockAudio();
+    if (p.x >= 2 && p.x <= 30 && p.y >= 2 && p.y <= 11) {
+      window.location.href = 'index.html';
+      return;
+    }
+    if (dead) {
+      if (p.x >= 34 && p.x <= 94 && p.y >= 54 && p.y <= 68) {
+        scoreBonus = 0;
+        resetGame();
+      }
+      return;
+    }
+    swipeStart = p;
+  }
+
+  function onMove(p) {
+    if (!swipeStart || dead) return;
+    var dx = p.x - swipeStart.x;
+    var dy = p.y - swipeStart.y;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+      beginRun();
+      if (Math.abs(dx) > Math.abs(dy)) {
+        tryLane(dx > 0 ? 1 : -1);
+      } else {
+        if (dy < 0) tryJump();
+        else trySlide();
+      }
+      swipeStart = null;
+      swipeHintT = 0;
+    }
+  }
+
+  function onEnd(p) {
+    // Short tap = jump (kid-friendly)
+    if (swipeStart && !dead) {
+      var dx = p.x - swipeStart.x;
+      var dy = p.y - swipeStart.y;
+      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) {
+        beginRun();
+        tryJump();
+        swipeHintT = 0;
+      }
+    }
+    swipeStart = null;
+  }
+
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    onStart(getPos(e));
+  }, false);
+  canvas.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    onMove(getPos(e));
+  }, false);
+  canvas.addEventListener('touchend', function (e) {
+    e.preventDefault();
+    onEnd(getPos(e));
+  }, false);
+  canvas.addEventListener('mousedown', function (e) {
+    onStart(getPos(e));
+  }, false);
+  canvas.addEventListener('mousemove', function (e) {
+    if (swipeStart) onMove(getPos(e));
+  }, false);
+  canvas.addEventListener('mouseup', function (e) {
+    onEnd(getPos(e));
+  }, false);
+
+  document.addEventListener('keydown', function (e) {
+    if (dead && e.keyCode === 32) { scoreBonus = 0; resetGame(); return; }
+    beginRun();
+    if (e.keyCode === 37) tryLane(-1);
+    else if (e.keyCode === 39) tryLane(1);
+    else if (e.keyCode === 38 || e.keyCode === 32) tryJump();
+    else if (e.keyCode === 40) trySlide();
+  }, false);
+
+  var last = 0;
+  function loop(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    update(dt);
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Table Hockey</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #5a5a5a; overflow: hidden;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #game { position: absolute; left: 0; top: 0; }
+  #back { position: absolute; top: 8px; left: 8px; z-index: 3;
+    font: bold 20px Courier, monospace; color: #ffe14d; background: #140c22;
+    border: 3px solid #ffe14d; padding: 8px 12px; text-decoration: none;
+    -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<a id="back" href="index.html">GAMES</a>
+<script>
+(function () {
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var W = 1024, H = 768;
+  var ball = { x: 512, y: 384, vx: 0, vy: 0 };
+  var scoreL = 0, scoreR = 0, hold = 0, ready = false;
+  var pointers = {};
+  var last = 0;
+  var GOAL_LEFT = '#3296ff', GOAL_RIGHT = '#32dc78', BALL = '#f8f8f8', MARK = '#28aaff';
+  var LINE = '#cecece', PUCK = '#28d2ff', CORE = '#082878', GRAY = '#5a5a5a';
+
+  function hypot(x, y) { return Math.sqrt(x * x + y * y); }
+  function ballR() { return Math.max(16, Math.min(52, 0.04 * Math.min(W, H))); }
+  function puckR() { return Math.max(28, Math.min(80, 0.055 * Math.min(W, H))); }
+  function speedScale() { return H / 1080; }
+  function goalSpan() {
+    var h = H * 0.42;
+    return { top: (H - h) / 2, bot: (H + h) / 2 };
+  }
+  function centerBall() { ball.x = W / 2; ball.y = H / 2; ball.vx = 0; ball.vy = 0; }
+
+  function layout() {
+    var nw = window.innerWidth, nh = window.innerHeight;
+    if (W > 0 && H > 0 && (nw !== W || nh !== H)) {
+      ball.x *= nw / W; ball.y *= nh / H;
+      ball.vx *= nw / W; ball.vy *= nh / H;
+    }
+    W = nw; H = nh;
+    canvas.width = W; canvas.height = H;
+  }
+  function local(cx, cy) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left) * (W / r.width), y: (cy - r.top) * (H / r.height) };
+  }
+  function track(id, x, y) {
+    var now = Date.now(), p = pointers[id];
+    if (!p) { pointers[id] = { x: x, y: y, vx: 0, vy: 0, t: now }; return; }
+    var dt = (now - p.t) / 1000;
+    if (dt > 0.001 && dt < 0.25) { p.vx = (x - p.x) / dt; p.vy = (y - p.y) / dt; }
+    p.x = x; p.y = y; p.t = now;
+  }
+  function puckList() {
+    var list = [], id;
+    for (id in pointers) if (pointers.hasOwnProperty(id)) list.push(pointers[id]);
+    return list;
+  }
+  function score(side) {
+    if (side === 'left') scoreL += 1; else scoreR += 1;
+    centerBall();
+    hold = 0.7;
+  }
+  function walls() {
+    var r = ballR(), g = goalSpan(), mouth = ball.y >= g.top && ball.y <= g.bot;
+    if (ball.y < r) { ball.y = r; ball.vy = Math.abs(ball.vy) * 0.89; }
+    else if (ball.y > H - r) { ball.y = H - r; ball.vy = -Math.abs(ball.vy) * 0.89; }
+    if (ball.x - r < 0) {
+      if (mouth && ball.x <= 0) { score('right'); return true; }
+      if (!mouth) { ball.x = r; ball.vx = Math.abs(ball.vx) * 0.89; }
+    } else if (ball.x + r > W) {
+      if (mouth && ball.x >= W) { score('left'); return true; }
+      if (!mouth) { ball.x = W - r; ball.vx = -Math.abs(ball.vx) * 0.89; }
+    }
+    return false;
+  }
+  function cap() {
+    var maxS = 1775 * speedScale(), sp = hypot(ball.vx, ball.vy);
+    if (sp > maxS) { ball.vx *= maxS / sp; ball.vy *= maxS / sp; }
+  }
+  function bat(pucks) {
+    var r = ballR(), reach = r + puckR(), minBat = 380 * speedScale();
+    var massTransfer = 0.78;
+    var ordered = pucks.slice(), i, p, dx, dy, dist, nx, ny, inward, outward;
+    ordered.sort(function (a, b) {
+      return (a.x - ball.x) * (a.x - ball.x) + (a.y - ball.y) * (a.y - ball.y) -
+        ((b.x - ball.x) * (b.x - ball.x) + (b.y - ball.y) * (b.y - ball.y));
+    });
+    for (i = 0; i < ordered.length; i++) {
+      p = ordered[i];
+      dx = ball.x - p.x; dy = ball.y - p.y; dist = hypot(dx, dy);
+      if (dist >= reach) continue;
+      if (dist < 1) { dx = 1; dy = 0; dist = 1; }
+      nx = dx / dist; ny = dy / dist;
+      ball.x = p.x + nx * reach; ball.y = p.y + ny * reach;
+      inward = ball.vx * nx + ball.vy * ny;
+      if (inward < 0) { ball.vx -= 1.25 * inward * nx; ball.vy -= 1.25 * inward * ny; }
+      ball.vx += p.vx * massTransfer; ball.vy += p.vy * massTransfer;
+      outward = ball.vx * nx + ball.vy * ny;
+      if (outward < minBat) { ball.vx += (minBat - outward) * nx; ball.vy += (minBat - outward) * ny; }
+      cap();
+    }
+  }
+  function update(dt) {
+    if (!ready) { centerBall(); ready = true; return; }
+    if (hold > 0) { hold = Math.max(0, hold - dt); centerBall(); return; }
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    var drag = Math.max(0, 1 - dt * 0.62);
+    ball.vx *= drag; ball.vy *= drag;
+    if (walls()) return;
+    bat(puckList());
+    cap();
+  }
+  function disk(color, x, y, radius) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 6.283185);
+    ctx.fill();
+  }
+  function render() {
+    var g = goalSpan(), depth = Math.max(28, W * 0.055), post = Math.max(4, depth / 5);
+    var pucks = puckList(), i, p, pr = puckR(), br = ballR();
+    ctx.fillStyle = GRAY;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = GOAL_LEFT;
+    ctx.fillRect(0, g.top, depth, g.bot - g.top);
+    ctx.fillStyle = GOAL_RIGHT;
+    ctx.fillRect(W - depth, g.top, depth, g.bot - g.top);
+    ctx.strokeStyle = LINE;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(depth, g.top); ctx.lineTo(depth + post, g.top);
+    ctx.moveTo(depth, g.bot); ctx.lineTo(depth + post, g.bot);
+    ctx.moveTo(W - depth, g.top); ctx.lineTo(W - depth - post, g.top);
+    ctx.moveTo(W - depth, g.bot); ctx.lineTo(W - depth - post, g.bot);
+    ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, Math.max(12, Math.min(W, H) * 0.12), 0, 6.283185);
+    ctx.stroke();
+    for (i = 0; i < pucks.length; i++) {
+      p = pucks[i];
+      disk(PUCK, p.x, p.y, pr);
+      disk(CORE, p.x, p.y, Math.max(3, pr / 3));
+    }
+    disk(BALL, ball.x, ball.y, br);
+    disk(MARK, ball.x, ball.y, Math.max(3, br / 3));
+    ctx.font = 'bold ' + Math.max(28, H / 18) + 'px Courier, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = GOAL_LEFT;
+    ctx.fillText(String(scoreL), W / 2 - 54, 36);
+    ctx.fillStyle = '#f5f5f5';
+    ctx.fillText('-', W / 2, 36);
+    ctx.fillStyle = GOAL_RIGHT;
+    ctx.fillText(String(scoreR), W / 2 + 54, 36);
+    if (!pucks.length) {
+      ctx.fillStyle = '#f4f4f4';
+      ctx.font = 'bold ' + Math.max(18, H / 28) + 'px Courier, monospace';
+      ctx.fillText('drag a puck', W / 2, H - 28);
+    }
+  }
+
+  function goMenu(e) { e.preventDefault(); e.stopPropagation(); window.location.href = 'index.html'; }
+  document.getElementById('back').addEventListener('touchstart', goMenu);
+  document.getElementById('back').addEventListener('mousedown', goMenu);
+  function down(id, cx, cy) { var p = local(cx, cy); track(id, p.x, p.y); }
+  document.addEventListener('touchstart', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    e.preventDefault();
+    var i, t;
+    for (i = 0; i < e.changedTouches.length; i++) { t = e.changedTouches[i]; down(t.identifier, t.clientX, t.clientY); }
+  });
+  document.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    var i, t, p;
+    for (i = 0; i < e.changedTouches.length; i++) {
+      t = e.changedTouches[i]; p = local(t.clientX, t.clientY); track(t.identifier, p.x, p.y);
+    }
+  });
+  function up(id) { delete pointers[id]; }
+  document.addEventListener('touchend', function (e) { var i; for (i = 0; i < e.changedTouches.length; i++) up(e.changedTouches[i].identifier); });
+  document.addEventListener('touchcancel', function (e) { var i; for (i = 0; i < e.changedTouches.length; i++) up(e.changedTouches[i].identifier); });
+  document.addEventListener('mousedown', function (e) { if (e.target && e.target.id === 'back') return; down('mouse', e.clientX, e.clientY); });
+  document.addEventListener('mousemove', function (e) { if (!pointers.mouse) return; var p = local(e.clientX, e.clientY); track('mouse', p.x, p.y); });
+  document.addEventListener('mouseup', function () { up('mouse'); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 300); });
+  layout();
+  function frame(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now; update(dt); render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

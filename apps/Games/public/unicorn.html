@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Unicorn Roundup</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  #game {
+    position: absolute; top: 50%; left: 50%;
+    -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
+  }
+  #hint {
+    position: absolute; bottom: 18px; left: 0; right: 0; text-align: center;
+    font: bold 22px Courier, monospace; color: #fff; text-shadow: 2px 2px 0 #3a2a5a;
+    -webkit-transition: opacity 1s; transition: opacity 1s;
+    pointer-events: none;
+  }
+  #back {
+    position: absolute; top: 8px; left: 8px; z-index: 3;
+    font: bold 20px Courier, monospace; color: #ffe14d;
+    background: #140c22; border: 3px solid #ffe14d; padding: 8px 12px;
+    text-decoration: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<a id="back" href="index.html">GAMES</a>
+<div id="hint">drag the fairy to push the unicorns into the pen!</div>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var PEN = { l: 42, r: 86, t: 4, b: 34 };
+  var GATE = { l: 54, r: 74 };
+  var GATE_X = (GATE.l + GATE.r) / 2;
+  var INSIDE = { l: PEN.l + 7, r: PEN.r - 7, t: PEN.t + 13, b: PEN.b - 3 };
+  var FIELD = { l: 14, r: COLS - 14, t: 16, b: ROWS - 8 };
+  var SCARE_RADIUS = 24;
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var hint = document.getElementById('hint');
+  var bg = document.createElement('canvas');
+  var bgCtx = bg.getContext('2d');
+  var cell = 8;
+
+  function sprite(rows) {
+    var px = [];
+    for (var y = 0; y < rows.length; y++) {
+      for (var x = 0; x < rows[y].length; x++) {
+        var k = rows[y].charAt(x);
+        if (k !== '.') px.push({ x: x, y: y, k: k });
+      }
+    }
+    return { w: rows[0].length, h: rows.length, px: px };
+  }
+
+  var UNICORN_TOP = [
+    '.............H..',
+    '............HH..',
+    '..........RRWWW.',
+    '.........ROWWEWW',
+    '........ROYWWWWN',
+    '..PB....OYBWW...',
+    '.PB.WWWWYBWWW...',
+    '.P..WWWWWWWWW...',
+    '....GWWWWWWWG...'
+  ];
+  var UNICORN_A = sprite(UNICORN_TOP.concat([
+    '....W.W...W.W...',
+    '....W.W...W.W...',
+    '....K.K...K.K...'
+  ]));
+  var UNICORN_B = sprite(UNICORN_TOP.concat([
+    '....W.W...W.W...',
+    '...W...W.W...W..',
+    '...K...K.K...K..'
+  ]));
+  var UNICORN_COATS = [
+    { W: '#ffffff', G: '#d8d8e8' },
+    { W: '#ffd6ec', G: '#f0b0d0' },
+    { W: '#e6d6ff', G: '#c6b0f0' },
+    { W: '#d6fff0', G: '#a8e8d0' },
+    { W: '#fff3c4', G: '#ecd890' }
+  ];
+  var UNICORN_BASE = {
+    H: '#ffcc33', E: '#222244', N: '#ff9ac8', K: '#ff6fb5',
+    R: '#ff4d4d', O: '#ff9a2e', Y: '#ffe14d', B: '#4da6ff', P: '#a066ff'
+  };
+
+  var FAIRY_UP = sprite([
+    '....YYY....',
+    '...YFFFY...',
+    'CC.FEFEF.CC',
+    'CCC.FFF.CCC',
+    'CCCC.P.CCCC',
+    '.CC.PPP.CC.',
+    '...PPPPP...',
+    '..PPPPPPP..',
+    '....F.F....'
+  ]);
+  var FAIRY_DOWN = sprite([
+    '....YYY....',
+    '...YFFFY...',
+    '...FEFEF...',
+    '.CC.FFF.CC.',
+    'CCCC.P.CCCC',
+    'CCC.PPP.CCC',
+    '.C.PPPPP.C.',
+    '..PPPPPPP..',
+    '....F.F....'
+  ]);
+  var FAIRY_PAL = { Y: '#ffe14d', F: '#ffd2b0', E: '#222222', C: '#bff3ff', P: '#ff6fb5' };
+
+  var HEART = sprite(['RR.RR', 'RRRRR', '.RRR.', '..R..']);
+  var HEART_ON = { R: '#ff4f9b' };
+  var HEART_OFF = { R: '#4a7a3a' };
+
+  var RAINBOW = ['#ff4d4d', '#ff9a2e', '#ffe14d', '#5fd35f', '#4da6ff', '#a066ff'];
+  var SPARKLE = ['#ffffff', '#fff6a8', '#ffb0e0', '#b0f0ff'];
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function hash(x, y) { return ((x * 73856093) ^ (y * 19349663)) >>> 0; }
+
+  function px(c, x, y) {
+    ctx.fillStyle = c;
+    ctx.fillRect(x * cell, y * cell, cell, cell);
+  }
+
+  function drawSprite(s, pal, x, y, dir) {
+    var ox = Math.round(x), oy = Math.round(y);
+    for (var i = 0; i < s.px.length; i++) {
+      var p = s.px[i];
+      px(pal[p.k], ox + (dir < 0 ? s.w - 1 - p.x : p.x), oy + p.y);
+    }
+  }
+
+  function text(str, x, y, color, size) {
+    ctx.font = 'bold ' + cell * size + 'px Courier, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#3a2a5a';
+    ctx.fillText(str, x * cell + cell / 2, y * cell + cell / 2);
+    ctx.fillStyle = color;
+    ctx.fillText(str, x * cell, y * cell);
+  }
+
+  function buildBackground() {
+    bg.width = COLS * cell;
+    bg.height = ROWS * cell;
+    var b = bgCtx;
+    function dot(c, x, y) { b.fillStyle = c; b.fillRect(x * cell, y * cell, cell, cell); }
+    var x, y, h;
+
+    for (y = 0; y < ROWS; y++) {
+      for (x = 0; x < COLS; x++) {
+        h = hash(x, y) % 100;
+        var inPen = x > PEN.l && x < PEN.r && y > PEN.t && y < PEN.b;
+        var c = inPen ? (h < 35 ? '#a8de78' : '#b8e88a') : (h < 30 ? '#5fb84a' : h < 34 ? '#4e9e3c' : '#6cc456');
+        if (!inPen && h > 97) c = ['#ff7ab8', '#ffe14d', '#ffffff'][h - 98] || '#ffffff';
+        dot(c, x, y);
+      }
+    }
+
+    function tree(cx, cy, r) {
+      for (var dy = -r; dy <= r; dy++) {
+        for (var dx = -r; dx <= r; dx++) {
+          var d = dx * dx + dy * dy;
+          if (d > r * r) continue;
+          var lit = dx + dy < -r * 0.6;
+          dot(lit ? '#4caf50' : d > (r - 1) * (r - 1) ? '#1f5e2a' : '#2e7d32', cx + dx, cy + dy);
+        }
+      }
+    }
+    tree(5, 6, 6); tree(122, 9, 7); tree(124, 88, 6); tree(3, 90, 5); tree(14, 48, 4); tree(116, 52, 4);
+
+    // Hay inside the pen.
+    for (y = PEN.t + 3; y < PEN.t + 8; y++) {
+      for (x = PEN.l + 3; x < PEN.l + 11; x++) dot(hash(x, y) % 3 ? '#e8c860' : '#c8a040', x, y);
+    }
+
+    var rail = '#c08850', post = '#7a4a24';
+    for (x = PEN.l; x <= PEN.r; x++) {
+      dot(rail, x, PEN.t);
+      if (x < GATE.l || x > GATE.r) dot(rail, x, PEN.b);
+    }
+    for (y = PEN.t; y <= PEN.b; y++) { dot(rail, PEN.l, y); dot(rail, PEN.r, y); }
+    function fencePost(x, y) { dot(post, x, y); dot(post, x + 1, y); dot(post, x, y + 1); dot(post, x + 1, y + 1); }
+    for (x = PEN.l; x <= PEN.r - 1; x += 5) {
+      fencePost(x, PEN.t - 1);
+      if (x + 1 < GATE.l || x > GATE.r) fencePost(x, PEN.b - 1);
+    }
+    for (y = PEN.t; y <= PEN.b - 1; y += 5) { fencePost(PEN.l - 1, y); fencePost(PEN.r - 1, y); }
+    var flowers = ['#ff7ab8', '#ffe14d', '#a066ff'];
+    for (var g = 0; g < 2; g++) {
+      var gx = g ? GATE.r : GATE.l - 1;
+      for (y = PEN.b - 2; y <= PEN.b + 1; y++) { dot(post, gx, y); dot(post, gx + 1, y); }
+      dot(flowers[0], gx, PEN.b - 3); dot(flowers[1], gx + 1, PEN.b - 3); dot(flowers[2], gx, PEN.b + 2);
+    }
+  }
+
+  // ---- state ----
+
+  var fairy = { x: 64, y: 72, tx: 64, ty: 72 };
+  var unicorns = [];
+  var particles = [];
+  var floaters = [];
+  var round = 0;
+  var mode = 'play';
+  var yayTimer = 0;
+  var t = 0;
+
+  function caughtCount() {
+    var n = 0;
+    for (var i = 0; i < unicorns.length; i++) if (unicorns[i].caught) n++;
+    return n;
+  }
+
+  function blocked(x, y) {
+    return x > PEN.l - 6 && x < PEN.r + 6 && y > PEN.t && y < PEN.b + 2;
+  }
+  function inGate(x, y) {
+    return x >= GATE.l + 3 && x <= GATE.r - 3 && y >= PEN.b - 3 && y <= PEN.b + 4;
+  }
+  function freeSpot(x, y) { return !blocked(x, y) || inGate(x, y); }
+
+  function sparkleBurst(x, y, n, speed) {
+    for (var i = 0; i < n; i++) {
+      var a = rand(0, Math.PI * 2), s = rand(speed * 0.4, speed);
+      particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: rand(0.5, 1.1), c: SPARKLE[i % SPARKLE.length] });
+    }
+  }
+
+  function startRound() {
+    round++;
+    mode = 'play';
+    var count = Math.min(8, round + 2);
+    unicorns = [];
+    for (var i = 0; i < count; i++) {
+      var x, y, tries = 0;
+      do {
+        x = rand(FIELD.l + 4, FIELD.r - 4);
+        y = rand(PEN.b + 26, FIELD.b - 4);
+        tries++;
+      } while (tries < 50 && (Math.abs(x - fairy.x) < 20 && Math.abs(y - fairy.y) < 20));
+      var coat = UNICORN_COATS[i % UNICORN_COATS.length];
+      var pal = {};
+      for (var k in UNICORN_BASE) pal[k] = UNICORN_BASE[k];
+      pal.W = coat.W; pal.G = coat.G;
+      unicorns.push({
+        x: x, y: y, vx: 0, vy: 0, dir: Math.random() < 0.5 ? 1 : -1,
+        wx: 0, wy: 0, wanderTimer: 0, caught: false, pal: pal, ph: rand(0, 6), nextHeart: rand(2, 5)
+      });
+      sparkleBurst(x, y - 6, 8, 20);
+    }
+  }
+
+  function catchUnicorn(u) {
+    u.caught = true;
+    sparkleBurst(u.x, u.y - 6, 16, 30);
+    floaters.push({ x: u.x - 2, y: u.y - 16, age: 0, life: 1.6 });
+    if (caughtCount() === unicorns.length) {
+      mode = 'yay';
+      yayTimer = 4.5;
+    }
+  }
+
+  function moveUnicorn(u, nx, ny) {
+    if (u.caught) {
+      u.x = clamp(nx, INSIDE.l, INSIDE.r);
+      u.y = clamp(ny, INSIDE.t, INSIDE.b);
+      return;
+    }
+    nx = clamp(nx, FIELD.l, FIELD.r);
+    ny = clamp(ny, FIELD.t, FIELD.b);
+    if (inGate(u.x, u.y) && ny < PEN.b - 3 && nx >= GATE.l + 3 && nx <= GATE.r - 3) {
+      u.x = nx; u.y = ny;
+      catchUnicorn(u);
+      return;
+    }
+    if (freeSpot(nx, ny)) { u.x = nx; u.y = ny; return; }
+    if (freeSpot(nx, u.y)) { u.x = nx; return; }
+    if (freeSpot(u.x, ny)) { u.y = ny; return; }
+  }
+
+  function updateUnicorns(dt) {
+    var i, j, u, o;
+    for (i = 0; i < unicorns.length; i++) {
+      u = unicorns[i];
+      var dvx = 0, dvy = 0;
+
+      u.wanderTimer -= dt;
+      if (u.wanderTimer <= 0) {
+        u.wanderTimer = rand(1.5, 4);
+        if (Math.random() < 0.35) { u.wx = 0; u.wy = 0; }
+        else {
+          var a = rand(0, Math.PI * 2), s = rand(3, 7);
+          u.wx = Math.cos(a) * s; u.wy = Math.sin(a) * s;
+        }
+      }
+      dvx = u.wx; dvy = u.wy;
+
+      if (!u.caught && mode === 'play') {
+        var fx = u.x - fairy.x, fy = (u.y - 6) - fairy.y;
+        var d = Math.sqrt(fx * fx + fy * fy);
+        var scareR = SCARE_RADIUS + Math.min(20, (round - 1) * 4);
+        if (d < scareR && d > 0.01) {
+          var flee = (12 + (round - 1) * 3) + (20 + (round - 1) * 4) * (1 - d / scareR);
+          dvx = fx / d * flee;
+          dvy = fy / d * flee;
+          // Fleeing unicorns drift toward the gate (around the fence if beside it) so herding is forgiving.
+          var beside = u.y < PEN.b + 4 && (u.x <= PEN.l - 5 || u.x >= PEN.r + 5);
+          var wx = beside ? u.x : GATE_X;
+          var wy = beside ? PEN.b + 12 : PEN.b - 10;
+          var ax = wx - u.x, ay = wy - u.y, ad = Math.sqrt(ax * ax + ay * ay) || 1;
+          var gateAssist = Math.max(2, 9 - (round - 1) * 1.5);
+          dvx += ax / ad * gateAssist;
+          dvy += ay / ad * gateAssist;
+          // Slide out of corners instead of getting pinned against the edge.
+          if (u.x < FIELD.l + 6) dvx += 14;
+          if (u.x > FIELD.r - 6) dvx -= 14;
+          if (u.y > FIELD.b - 6) dvy -= 14;
+          if (u.y < FIELD.t + 6) dvy += 14;
+        }
+        // Gentle magic pull through the gate once a unicorn is close to it.
+        var gx = GATE_X - u.x, gy = (PEN.b - 10) - u.y;
+        if (u.y > PEN.b - 4 && u.y < PEN.b + 22 && Math.abs(gx) < 22) {
+          var gd = Math.sqrt(gx * gx + gy * gy) || 1;
+          var pull = Math.max(4, 14 - (round - 1) * 2);
+          dvx += gx / gd * pull;
+          dvy += gy / gd * pull;
+        }
+      } else if (u.caught) {
+        u.nextHeart -= dt;
+        if (u.nextHeart <= 0) {
+          u.nextHeart = rand(3, 7);
+          floaters.push({ x: u.x - 2, y: u.y - 16, age: 0, life: 1.4 });
+        }
+      }
+
+      for (j = 0; j < unicorns.length; j++) {
+        if (j === i) continue;
+        o = unicorns[j];
+        if (o.caught !== u.caught) continue;
+        var sx = u.x - o.x, sy = u.y - o.y;
+        var sd = Math.sqrt(sx * sx + sy * sy);
+        if (sd < 9 && sd > 0.01) {
+          dvx += sx / sd * 8;
+          dvy += sy / sd * 8;
+        }
+      }
+
+      var ease = Math.min(1, dt * 4);
+      u.vx += (dvx - u.vx) * ease;
+      u.vy += (dvy - u.vy) * ease;
+      var ox = u.x, oy = u.y;
+      moveUnicorn(u, u.x + u.vx * dt, u.y + u.vy * dt);
+      if (u.x === ox && Math.abs(u.vx) > 0.1) u.wx = -u.wx;
+      if (u.y === oy && Math.abs(u.vy) > 0.1) u.wy = -u.wy;
+      if (Math.abs(u.vx) > 0.6) u.dir = u.vx > 0 ? 1 : -1;
+      u.speed = Math.sqrt(u.vx * u.vx + u.vy * u.vy);
+    }
+  }
+
+  function update(dt) {
+    t += dt;
+    var ease = Math.min(1, dt * 6);
+    var mx = (fairy.tx - fairy.x) * ease, my = (fairy.ty - fairy.y) * ease;
+    fairy.x += mx;
+    fairy.y += my;
+    if (Math.abs(mx) + Math.abs(my) > 0.15 && Math.random() < 0.7) {
+      particles.push({
+        x: fairy.x + rand(-1, 1), y: fairy.y + 3, vx: rand(-3, 3), vy: rand(2, 6),
+        age: 0, life: rand(0.4, 0.8), c: RAINBOW[Math.floor(rand(0, RAINBOW.length))]
+      });
+    }
+
+    updateUnicorns(dt);
+
+    if (mode === 'yay') {
+      yayTimer -= dt;
+      if (Math.random() < 10 * dt) sparkleBurst(rand(10, COLS - 10), rand(10, 60), 6, 25);
+      if (yayTimer <= 0) {
+        for (var i = 0; i < unicorns.length; i++) sparkleBurst(unicorns[i].x, unicorns[i].y - 6, 10, 25);
+        startRound();
+      }
+    }
+
+    var alive = [];
+    for (var p = 0; p < particles.length; p++) {
+      var q = particles[p];
+      q.age += dt;
+      if (q.age >= q.life) continue;
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      q.vx *= 1 - dt * 2; q.vy *= 1 - dt * 2;
+      alive.push(q);
+    }
+    particles = alive;
+
+    alive = [];
+    for (p = 0; p < floaters.length; p++) {
+      var f = floaters[p];
+      f.age += dt;
+      if (f.age >= f.life) continue;
+      f.y -= 6 * dt;
+      alive.push(f);
+    }
+    floaters = alive;
+  }
+
+  // ---- drawing ----
+
+  function drawRainbow() {
+    var cx = (PEN.l + PEN.r) / 2, cy = PEN.b + 2, outer = 30;
+    for (var y = Math.floor(cy - outer); y <= cy; y++) {
+      for (var x = Math.floor(cx - outer); x <= cx + outer; x++) {
+        var d = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+        var band = Math.floor(outer - d);
+        if (band >= 0 && band < RAINBOW.length) px(RAINBOW[band], x, y);
+      }
+    }
+  }
+
+  function render() {
+    ctx.drawImage(bg, 0, 0);
+
+    var order = unicorns.slice().sort(function (a, b) { return a.y - b.y; });
+    for (var i = 0; i < order.length; i++) {
+      var u = order[i];
+      var moving = u.speed > 1.5;
+      var frame = moving && Math.floor(t * (4 + u.speed * 0.4) + u.ph) % 2 ? UNICORN_B : UNICORN_A;
+      var hopY = moving && u.speed > 14 ? -Math.abs(Math.sin(t * 10 + u.ph)) : 0;
+      drawSprite(frame, u.pal, u.x - 8, u.y - 12 + hopY, u.dir);
+    }
+
+    if (mode === 'yay') drawRainbow();
+
+    for (i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      px(p.c, Math.round(p.x), Math.round(p.y));
+    }
+    for (i = 0; i < floaters.length; i++) {
+      drawSprite(HEART, HEART_ON, floaters[i].x, floaters[i].y, 1);
+    }
+
+    var flap = Math.floor(t * 12) % 2;
+    var bob = Math.sin(t * 4) * 0.7;
+    drawSprite(flap ? FAIRY_UP : FAIRY_DOWN, FAIRY_PAL, fairy.x - 5, fairy.y - 4 + bob, 1);
+    if (Math.floor(t * 6) % 2) px('#ffffff', Math.round(fairy.x + 6), Math.round(fairy.y - 4 + bob));
+
+    var caught = caughtCount();
+    for (i = 0; i < unicorns.length; i++) {
+      drawSprite(HEART, i < caught ? HEART_ON : HEART_OFF, 2 + i * 6, ROWS - 6, 1);
+    }
+
+    if (mode === 'yay') text('YAY!', COLS / 2, 50, '#ffe14d', 10);
+  }
+
+  // ---- input & loop ----
+
+  function layout() {
+    cell = Math.max(1, Math.floor(Math.min(window.innerWidth / COLS, window.innerHeight / ROWS)));
+    canvas.width = COLS * cell;
+    canvas.height = ROWS * cell;
+    buildBackground();
+  }
+
+  function pointTo(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    fairy.tx = clamp((clientX - rect.left) / cell, 2, COLS - 2);
+    fairy.ty = clamp((clientY - rect.top) / cell - 4, 2, ROWS - 2);
+    hint.style.opacity = '0';
+  }
+
+  function goMenu(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    window.location.href = 'index.html';
+  }
+  var back = document.getElementById('back');
+  back.addEventListener('touchstart', goMenu);
+  back.addEventListener('mousedown', goMenu);
+
+  function onTouch(e) {
+    if (e.target && e.target.id === 'back') return;
+    e.preventDefault();
+    var touch = e.changedTouches[0];
+    pointTo(touch.clientX, touch.clientY);
+  }
+  document.addEventListener('touchstart', onTouch);
+  document.addEventListener('touchmove', onTouch);
+  document.addEventListener('mousemove', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    pointTo(e.clientX, e.clientY);
+  });
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 300); });
+
+  layout();
+  startRound();
+  var last = 0;
+  function frame(now) {
+    var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

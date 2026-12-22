@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>{{DISPLAY_NAME}}</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #0b1020; overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #game {
+    position: absolute; top: 50%; left: 50%;
+    -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: pixelated;
+  }
+  #back {
+    position: absolute; top: 8px; left: 8px; z-index: 5;
+    font: bold 20px Courier, monospace; color: #ffe14d;
+    background: #140c22; border: 3px solid #ffe14d; padding: 8px 12px;
+    text-decoration: none; -webkit-tap-highlight-color: transparent;
+  }
+  #hud {
+    position: absolute; top: 14px; right: 16px; z-index: 4;
+    font: bold 22px Courier, monospace; color: #ffffff;
+    text-shadow: 2px 2px 0 #000000; pointer-events: none;
+  }
+  #hint {
+    position: absolute; bottom: 18px; left: 16px; right: 16px;
+    text-align: center; font: bold 22px Courier, monospace;
+    color: #fff6c2; text-shadow: 2px 2px 0 #000000; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<a id="back" href="index.html">GAMES</a>
+<div id="hud">SCORE 0</div>
+<div id="hint">TAP TO START</div>
+<script>
+(function () {
+  var COLS = 128;
+  var ROWS = 96;
+  var BEST_KEY = '{{SLUG}}Best';
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var hudEl = document.getElementById('hud');
+  var hintEl = document.getElementById('hint');
+
+  var audioCtx = null;
+  var score = 0;
+  var best = 0;
+  var running = false;
+  var lastTime = 0;
+
+  try {
+    best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+  } catch (e) {
+    best = 0;
+  }
+
+  function unlockAudio() {
+    if (audioCtx) {
+      if (audioCtx.state === 'suspended' && audioCtx.resume) {
+        audioCtx.resume();
+      }
+      return;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      try {
+        audioCtx = new AC();
+      } catch (e) {
+        audioCtx = null;
+      }
+    }
+  }
+
+  function beep(freq, dur) {
+    if (!audioCtx) return;
+    try {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function resize() {
+    var scale = Math.max(1, Math.floor(Math.min(window.innerWidth / COLS, window.innerHeight / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+
+  function saveBest() {
+    if (score > best) {
+      best = score;
+      try {
+        localStorage.setItem(BEST_KEY, String(best));
+      } catch (e) {}
+    }
+  }
+
+  function startGame() {
+    score = 0;
+    running = true;
+    hintEl.style.display = 'none';
+    hudEl.textContent = 'SCORE 0  BEST ' + best;
+    beep(520, 0.08);
+  }
+
+  function toGameCoords(clientX, clientY) {
+    var r = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - r.left) * (COLS / r.width),
+      y: (clientY - r.top) * (ROWS / r.height)
+    };
+  }
+
+  function handlePointerDown(x, y) {
+    unlockAudio();
+    if (!running) {
+      startGame();
+      return;
+    }
+    score += 1;
+    saveBest();
+    hudEl.textContent = 'SCORE ' + score + '  BEST ' + best;
+    beep(660, 0.05);
+  }
+
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    var t = e.changedTouches[0];
+    var p = toGameCoords(t.clientX, t.clientY);
+    handlePointerDown(p.x, p.y);
+  }, false);
+
+  canvas.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+  }, false);
+
+  canvas.addEventListener('touchend', function (e) {
+    e.preventDefault();
+  }, false);
+
+  canvas.addEventListener('mousedown', function (e) {
+    e.preventDefault();
+    var p = toGameCoords(e.clientX, e.clientY);
+    handlePointerDown(p.x, p.y);
+  }, false);
+
+  function update(dt) {
+    if (!running) return;
+    if (dt > 0.05) dt = 0.05;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0b1020';
+    ctx.fillRect(0, 0, COLS, ROWS);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(COLS / 2 - 6, ROWS / 2 - 6, 12, 12);
+  }
+
+  function loop(ts) {
+    var dt = lastTime ? (ts - lastTime) / 1000 : 0.016;
+    lastTime = ts;
+    update(dt);
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resize, false);
+  resize();
+  hudEl.textContent = 'SCORE 0  BEST ' + best;
+  window.requestAnimationFrame(loop);
+}());
+</script>
+</body>
+</html>

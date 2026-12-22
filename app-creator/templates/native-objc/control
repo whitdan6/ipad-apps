@@ -1,0 +1,9 @@
+Package: {{BUNDLE_ID}}
+Name: {{DISPLAY_NAME}}
+Version: {{VERSION}}
+Architecture: iphoneos-arm
+Description: {{DESCRIPTION}}
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Utilities
+Depends: firmware (>= 9.0)

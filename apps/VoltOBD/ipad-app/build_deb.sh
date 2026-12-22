@@ -1,0 +1,145 @@
+#!/bin/bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+# Prefer repo-local .sdk, then a sibling P1S path if nested alone.
+SDK="${SDK:-$ROOT/../../.sdk/iPhoneOS14.5.sdk}"
+case "$SDK" in
+  /*) ;;
+  *) SDK="$ROOT/$SDK" ;;
+esac
+if [ ! -d "$SDK" ]; then
+  SDK="$ROOT/../P1S-Controller/.sdk/iPhoneOS14.5.sdk"
+fi
+if [ ! -d "$SDK" ]; then
+  echo "ERROR: SDK not found. Set SDK=…/iPhoneOS14.5.sdk" >&2
+  exit 1
+fi
+
+BUILD="$ROOT/build"
+PKG="$BUILD/pkg"
+APP="$PKG/Applications/VoltOBD.app"
+
+rm -rf "$BUILD"
+mkdir -p "$APP" "$PKG/DEBIAN"
+
+# Green Volt-ish leaf/gauge icon
+python3 - "$APP" << 'PY'
+import struct, sys, zlib
+out = sys.argv[1]
+
+def png(path, size):
+    raw = []
+    for y in range(size):
+        row = bytearray([0])
+        for x in range(size):
+            nx, ny = x / float(size), y / float(size)
+            cx, cy = nx - 0.5, ny - 0.5
+            r = (cx*cx + cy*cy) ** 0.5
+            ring = 0.28 <= r <= 0.42
+            needle = abs(cx * 0.9 + (cy + 0.15) * 0.4) < 0.03 and -0.35 <= cy <= 0.05
+            hub = r < 0.06
+            if hub or needle:
+                rgb = b"\xe8\xf0\xf2"
+            elif ring:
+                rgb = b"\x2f\xc9\x5a"
+            else:
+                rgb = b"\x0c\x14\x16"
+            row += rgb
+        raw.append(bytes(row))
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    blob = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(raw), 9)) + chunk(b"IEND", b"")
+    open(path, "wb").write(blob)
+
+png(out + "/Icon.png", 76)
+png(out + "/Icon@2x.png", 152)
+PY
+
+clang -arch armv7 \
+  -mno-thumb \
+  -miphoneos-version-min=9.3 \
+  -fobjc-runtime=ios-9.3 \
+  -fobjc-arc \
+  -fno-modules \
+  -Os \
+  -isysroot "$SDK" \
+  -I"$ROOT" \
+  -framework Foundation \
+  -framework UIKit \
+  -framework CFNetwork \
+  -framework CoreGraphics \
+  -Wl,-ld_classic \
+  -o "$APP/VoltOBD" \
+  "$ROOT/"*.m
+
+if nm -gU "$APP/VoltOBD" | grep -E 'objc_alloc|objc_opt_' >/dev/null; then
+  echo "ERROR: binary uses a runtime symbol iOS 9 does not have" >&2
+  nm -gU "$APP/VoltOBD" | grep -E 'objc_alloc|objc_opt_' >&2
+  exit 1
+fi
+
+/opt/homebrew/bin/ldid -S"$ROOT/entitlements.plist" "$APP/VoltOBD"
+cp "$ROOT/Resources/Info.plist" "$APP/Info.plist"
+printf 'APPL????' > "$APP/PkgInfo"
+
+/usr/libexec/PlistBuddy -c "Add :CFBundleIconFiles array" "$APP/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :CFBundleIconFiles:0 string Icon.png" "$APP/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :CFBundleIconFiles:1 string Icon@2x.png" "$APP/Info.plist" 2>/dev/null || true
+
+cp "$ROOT/control" "$PKG/DEBIAN/control"
+cat << 'POST' > "$PKG/DEBIAN/postinst"
+#!/bin/sh
+uicache -p /Applications/VoltOBD.app 2>/dev/null || uicache 2>/dev/null || true
+exit 0
+POST
+chmod 0755 "$PKG/DEBIAN/postinst"
+
+DEB_WORK="$BUILD/deb_work"
+mkdir -p "$DEB_WORK"
+printf '2.0\n' > "$DEB_WORK/debian-binary"
+python3 - "$PKG" "$DEB_WORK" << 'PYTAR'
+import os, sys, tarfile
+pkg, work = sys.argv[1], sys.argv[2]
+
+def make_tgz(src_dir, out_tgz, arc_root):
+    with tarfile.open(out_tgz, "w:gz", format=tarfile.USTAR_FORMAT) as tf:
+        for root, dirs, files in os.walk(src_dir):
+            dirs.sort()
+            files.sort()
+            rel_dir = os.path.relpath(root, src_dir)
+            arc_dir = arc_root if rel_dir == "." else os.path.join(arc_root, rel_dir)
+            ti = tf.gettarinfo(root, arcname=arc_dir)
+            ti.uid = 0; ti.gid = 0; ti.uname = "root"; ti.gname = "wheel"
+            ti.pax_headers.clear()
+            tf.addfile(ti)
+            for fn in files:
+                fp = os.path.join(root, fn)
+                ti = tf.gettarinfo(fp, arcname=os.path.join(arc_dir, fn))
+                ti.uid = 0; ti.gid = 0; ti.uname = "root"; ti.gname = "wheel"
+                ti.pax_headers.clear()
+                with open(fp, "rb") as f:
+                    tf.addfile(ti, f)
+
+make_tgz(os.path.join(pkg, "DEBIAN"), os.path.join(work, "control.tar.gz"), ".")
+make_tgz(os.path.join(pkg, "Applications"), os.path.join(work, "data.tar.gz"), "./Applications")
+PYTAR
+
+DEB_OUT="$BUILD/VoltOBD_1.0.1_iphoneos-arm.deb"
+rm -f "$DEB_OUT"
+python3 - "$DEB_WORK" "$DEB_OUT" << 'PYDEB'
+import os, sys, time
+work, out = sys.argv[1], sys.argv[2]
+now = int(time.time())
+with open(out, "wb") as f:
+    f.write(b"!<arch>\n")
+    for name in ("debian-binary", "control.tar.gz", "data.tar.gz"):
+        data = open(os.path.join(work, name), "rb").read()
+        hdr = f"{name:<16}{now:<12}0     0     100644  {len(data):<10}`\n".encode("ascii")
+        f.write(hdr + data + (b"\n" if len(data) % 2 else b""))
+PYDEB
+cp -f "$DEB_OUT" "$ROOT/VoltOBD_1.0.1_iphoneos-arm.deb"
+# Stable deploy alias
+cp -f "$DEB_OUT" "$ROOT/VoltOBD_1.0.0_iphoneos-arm.deb"
+file "$APP/VoltOBD"
+ls -lh "$DEB_OUT" "$ROOT/VoltOBD_1.0.1_iphoneos-arm.deb"

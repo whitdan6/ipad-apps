@@ -1,0 +1,545 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: rgba(0,0,0,0);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0d131c;
+  color: #eef3fa;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+button, input, select {
+  font-family: inherit;
+  font-size: 15px;
+}
+
+button {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 40px;
+}
+
+button:active {
+  opacity: 0.8;
+}
+
+button:disabled {
+  opacity: 0.38;
+}
+
+button.btn-secondary {
+  background: #243044;
+  color: #dbe6f5;
+  border: 1px solid #384963;
+}
+
+button.btn-danger {
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+button.btn-success {
+  background: #15803d;
+  color: #ffffff;
+}
+
+input[type="text"] {
+  background: #141d2b;
+  color: #eef3fa;
+  border: 1px solid #33435c;
+  border-radius: 8px;
+  padding: 9px 12px;
+  min-height: 40px;
+}
+
+.shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 12px 14px 24px 14px;
+}
+
+.topbar {
+  overflow: hidden;
+  padding: 10px 14px;
+  background: #141d2b;
+  border: 1px solid #26344a;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.topbar-title {
+  float: left;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+.topbar-right {
+  float: right;
+  line-height: 36px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #1f2b3d;
+  border: 1px solid #33445e;
+  font-size: 13px;
+  color: #c5d4ea;
+  margin-right: 6px;
+}
+
+.pill-accent {
+  background: #1d3557;
+  border-color: #3b82f6;
+  color: #93c5fd;
+}
+
+.panel {
+  background: #141d2b;
+  border: 1px solid #26344a;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.panel h2, .panel h3 {
+  margin: 0 0 10px 0;
+  font-size: 17px;
+}
+
+.muted {
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.error-banner {
+  background: #450a0a;
+  border: 1px solid #dc2626;
+  color: #fecaca;
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.info-banner {
+  background: #0f2942;
+  border: 1px solid #3b82f6;
+  color: #dbeafe;
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.mode-tabs {
+  margin-bottom: 12px;
+}
+
+.mode-tabs button {
+  margin-right: 8px;
+  margin-bottom: 6px;
+}
+
+.game-grid {
+  overflow: hidden;
+}
+
+.game-tile {
+  display: inline-block;
+  vertical-align: top;
+  width: 48%;
+  margin: 0 1% 10px 0;
+  background: #1a2536;
+  border: 1px solid #2e3f59;
+  border-radius: 12px;
+  padding: 12px;
+  text-align: left;
+}
+
+.game-tile.selected {
+  border: 2px solid #3b82f6;
+  background: #1d2d44;
+}
+
+.game-tile-title {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.game-tile-desc {
+  display: block;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.row-inline {
+  margin-bottom: 8px;
+}
+
+.row-inline > * {
+  margin-right: 8px;
+  margin-bottom: 6px;
+  vertical-align: middle;
+}
+
+.player-chip {
+  display: inline-block;
+  background: #1b2738;
+  border: 1px solid #32445e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 0 8px 8px 0;
+}
+
+.player-chip.self {
+  border-color: #3b82f6;
+  background: #1a2d4a;
+}
+
+.player-chip.current {
+  border-color: #f59e0b;
+  background: #2e2412;
+}
+
+/* Privacy / Handoff Curtain */
+.curtain {
+  background: #111927;
+  border: 2px solid #3b82f6;
+  border-radius: 16px;
+  padding: 36px 20px;
+  text-align: center;
+  margin: 16px 0;
+}
+
+.curtain h2 {
+  font-size: 24px;
+  margin: 0 0 10px 0;
+}
+
+/* Flylo */
+.flylo-piles {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.pile-box {
+  display: inline-block;
+  vertical-align: top;
+  margin: 0 10px;
+  text-align: center;
+}
+
+.pile-label {
+  display: block;
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.flylo-card {
+  display: inline-block;
+  width: 68px;
+  height: 78px;
+  line-height: 74px;
+  text-align: center;
+  border-radius: 10px;
+  font-size: 22px;
+  font-weight: 800;
+  border: 2px solid rgba(255,255,255,0.2);
+  margin: 4px;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.flylo-card.face-down {
+  background: #233044;
+  color: #93c5fd;
+}
+
+.flylo-dark-blue { background: #1d4ed8; color: #fff; }
+.flylo-green { background: #15803d; color: #fff; }
+.flylo-light-blue { background: #0284c7; color: #fff; }
+.flylo-yellow { background: #ca8a04; color: #111; }
+.flylo-red { background: #dc2626; color: #fff; }
+
+.flylo-table {
+  margin: 0 auto;
+  border-collapse: separate;
+  border-spacing: 6px;
+}
+
+.flylo-table td {
+  padding: 0;
+  text-align: center;
+}
+
+/* Flixx */
+.dice-row {
+  margin: 8px 0;
+}
+
+.die {
+  display: inline-block;
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  text-align: center;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 18px;
+  margin-right: 6px;
+  border: 1px solid rgba(255,255,255,0.25);
+}
+
+.die-white { background: #f8fafc; color: #0f172a; }
+.die-red { background: #c62828; color: #fff; }
+.die-yellow { background: #f9a825; color: #111; }
+.die-green { background: #2e7d32; color: #fff; }
+.die-blue { background: #0288d1; color: #fff; }
+.die-purple { background: #7b1fa2; color: #fff; }
+
+.flixx-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.flixx-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+}
+
+.flixx-table th, .flixx-table td {
+  text-align: center;
+  padding: 2px;
+}
+
+.flixx-row-label {
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 8px !important;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.flixx-cell {
+  width: 42px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  background: #1f2a3c;
+  color: #f1f5f9;
+}
+
+.flixx-cell.marked {
+  background: #0f172a;
+  color: #fbbf24;
+  border: 2px solid #fbbf24;
+}
+
+/* Fireworks */
+.fw-board {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.fw-col {
+  display: inline-block;
+  width: 17%;
+  min-width: 62px;
+  margin: 0 1%;
+  padding: 10px 4px;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.fw-col-val {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.fw-card {
+  display: inline-block;
+  vertical-align: top;
+  width: 106px;
+  padding: 8px 6px;
+  margin: 4px;
+  border-radius: 10px;
+  background: #1e293b;
+  border: 2px solid #334155;
+  text-align: center;
+}
+
+.fw-card.highlighted {
+  border-color: #fbbf24;
+  box-shadow: 0 0 8px rgba(251,191,36,0.5);
+}
+
+.fw-hint-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #fde047;
+  margin: 2px;
+}
+
+/* Glum */
+.glum-card {
+  display: inline-block;
+  min-width: 58px;
+  height: 76px;
+  line-height: 72px;
+  padding: 0 8px;
+  margin: 4px;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  border: 2px solid #cbd5e1;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.glum-card.red {
+  color: #dc2626;
+}
+
+.glum-card.selected {
+  border: 3px solid #2563eb;
+  background: #dbeafe;
+  -webkit-transform: translateY(-6px);
+  transform: translateY(-6px);
+}
+
+/* Light Mode Theme */
+body.light {
+  background: #eef2f7;
+  color: #0f172a;
+}
+
+body.light .topbar,
+body.light .panel {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+body.light input[type="text"] {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+body.light button.btn-secondary {
+  background: #e2e8f0;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+body.light .pill {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+body.light .pill-accent {
+  background: #dbeafe;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+}
+
+body.light .muted,
+body.light .pile-label,
+body.light .game-tile-desc {
+  color: #475569;
+}
+
+body.light .error-banner {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #991b1b;
+}
+
+body.light .info-banner {
+  background: #dbeafe;
+  border-color: #3b82f6;
+  color: #1e40af;
+}
+
+body.light .game-tile {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+body.light .game-tile.selected {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+body.light .game-tile-title {
+  color: #0f172a;
+}
+
+body.light .player-chip {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+body.light .player-chip.self {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+body.light .player-chip.current {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+body.light .curtain {
+  background: #ffffff;
+  border-color: #2563eb;
+}
+
+body.light .flylo-card.face-down {
+  background: #cbd5e1;
+  color: #1e3a8a;
+  border-color: #94a3b8;
+}
+
+body.light .flixx-cell {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+body.light .flixx-cell.marked {
+  background: #1e293b;
+  color: #fbbf24;
+}
+
+body.light .fw-card {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}

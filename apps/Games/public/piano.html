@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Magic Piano</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0a0818;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var HIT_Y = 74;
+  var LANES = [8, 24, 40, 56, 72, 88, 104, 120];
+  var LANE_COLS = ['#ff5577', '#ff9933', '#ffdd44', '#55ee77', '#42f5d4', '#44bbff', '#8877ff', '#ee66ff'];
+  var KEY_NAMES = ['DO', 'RE', 'MI', 'FA', 'SO', 'LA', 'TI', 'DO'];
+  var FREE_NOTES = [60, 62, 64, 65, 67, 69, 71, 72];
+
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '0': [0x7,0x5,0x5,0x5,0x7],
+    '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7], '3': [0x7,0x1,0x7,0x1,0x7],
+    '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7], '6': [0x7,0x4,0x7,0x5,0x7],
+    '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7], '9': [0x7,0x5,0x7,0x1,0x7],
+    '!': [0x2,0x2,0x2,0x0,0x2], ':': [0x0,0x2,0x0,0x2,0x0], '-': [0x0,0x0,0x7,0x0,0x0],
+    ' ': [0x0,0x0,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align) {
+    txt = String(txt).toUpperCase();
+    var w = txt.length * 4 - 1;
+    var sx = align === 'center' ? Math.round(x - w / 2) : (align === 'right' ? x - w : x);
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) ctx.fillRect(sx + i * 4 + c, y + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  var SONGS = [
+    {
+      name: 'ODE TO JOY',
+      tempo: 112,
+      notes: [
+        [64,1],[64,1],[65,1],[67,1], [67,1],[65,1],[64,1],[62,1],
+        [60,1],[60,1],[62,1],[64,1], [64,1.5],[62,0.5],[62,2],
+        [64,1],[64,1],[65,1],[67,1], [67,1],[65,1],[64,1],[62,1],
+        [60,1],[60,1],[62,1],[64,1], [62,1.5],[60,0.5],[60,2]
+      ]
+    },
+    {
+      name: 'TWINKLE',
+      tempo: 108,
+      notes: [
+        [60,1],[60,1],[67,1],[67,1], [69,1],[69,1],[67,2],
+        [65,1],[65,1],[64,1],[64,1], [62,1],[62,1],[60,2],
+        [67,1],[67,1],[65,1],[65,1], [64,1],[64,1],[62,2],
+        [67,1],[67,1],[65,1],[65,1], [64,1],[64,1],[62,2]
+      ]
+    },
+    {
+      name: 'FUR ELISE',
+      tempo: 118,
+      notes: [
+        [76,0.75],[75,0.75],[76,0.75],[75,0.75],[76,0.75],[71,0.75],[74,0.75],[72,0.75],[69,1.5],
+        [60,0.75],[64,0.75],[69,0.75],[71,1.5], [64,0.75],[68,0.75],[71,0.75],[72,1.5],
+        [76,0.75],[75,0.75],[76,0.75],[75,0.75],[76,0.75],[71,0.75],[74,0.75],[72,0.75],[69,1.5]
+      ]
+    },
+    {
+      name: 'CANON IN D',
+      tempo: 96,
+      notes: [
+        [78,1],[76,1],[74,1],[73,1], [71,1],[69,1],[71,1],[73,1],
+        [74,1],[73,1],[71,1],[69,1], [67,1],[66,1],[67,1],[64,1],
+        [62,1],[66,1],[69,1],[67,1], [66,1],[62,1],[66,1],[64,1]
+      ]
+    },
+    {
+      name: 'JINGLE BELLS',
+      tempo: 124,
+      notes: [
+        [64,1],[64,1],[64,2], [64,1],[64,1],[64,2], [64,1],[67,1],[60,1.5],[62,0.5],[64,4],
+        [65,1],[65,1],[65,1.5],[65,0.5], [65,1],[64,1],[64,1],[64,0.5],[64,0.5],
+        [64,1],[62,1],[62,1],[64,1], [62,2],[67,2]
+      ]
+    },
+    {
+      name: 'SILENT NIGHT',
+      tempo: 90,
+      notes: [
+        [67,1.5],[69,0.5],[67,1],[64,3], [67,1.5],[69,0.5],[67,1],[64,3],
+        [74,2],[74,1],[71,3], [72,2],[72,1],[67,3],
+        [69,2],[69,1],[72,1.5],[71,0.5],[69,1], [67,1.5],[69,0.5],[67,1],[64,3]
+      ]
+    },
+    {
+      name: 'WE WISH YOU',
+      tempo: 118,
+      notes: [
+        [62,1],[67,1],[67,0.5],[69,0.5],[67,0.5],[66,0.5], [64,1],[64,1],[64,1],
+        [69,1],[69,0.5],[71,0.5],[69,0.5],[67,0.5], [66,1],[62,1],[62,1],
+        [71,1],[71,0.5],[72,0.5],[71,0.5],[69,0.5], [67,1],[64,1],[62,0.5],[62,0.5], [64,1],[69,1],[66,1],[67,2]
+      ]
+    },
+    {
+      name: 'DECK HALLS',
+      tempo: 118,
+      notes: [
+        [72,1.5],[71,0.5],[69,1],[67,1], [65,1],[67,1],[69,1],[65,1],
+        [67,0.5],[69,0.5],[71,0.5],[67,0.5],[69,1.5],[67,0.5], [65,1],[64,1],[65,2]
+      ]
+    }
+  ];
+
+  var INSTRUMENTS = ['PIANO', 'HARP', 'FLUTE', 'SYNTH', 'BELLS'];
+  var songIdx = 0;
+  var instIdx = 0;
+
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+
+  function midiToFreq(m) {
+    return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  function playNote(midi, beats) {
+    try {
+      if (!audioCtx) return;
+      var freq = midiToFreq(midi);
+      var now = audioCtx.currentTime;
+      var dur = Math.max(0.25, Math.min(1.1, beats * 0.48));
+      var inst = INSTRUMENTS[instIdx];
+
+      var osc1 = audioCtx.createOscillator();
+      var osc2 = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+
+      if (inst === 'PIANO') {
+        osc1.type = 'triangle';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      } else if (inst === 'HARP') {
+        osc1.type = 'sine';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 3, now);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur * 1.3);
+        dur *= 1.3;
+      } else if (inst === 'FLUTE') {
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 1.004, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.13, now + 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      } else if (inst === 'SYNTH') {
+        osc1.type = 'square';
+        osc2.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 0.5, now);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.8);
+      } else {
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(freq * 2, now);
+        osc2.frequency.setValueAtTime(freq * 3.01, now);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur * 1.4);
+        dur *= 1.4;
+      }
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + dur + 0.05);
+      osc2.stop(now + dur + 0.05);
+    } catch (e) {}
+  }
+
+  var t = 0;
+  var score = 0;
+  var noteCursor = 0;
+  var spawnTimer = 0;
+  var orbs = [];
+  var particles = [];
+  var laneGlow = [0, 0, 0, 0, 0, 0, 0, 0];
+  var stars = [];
+  var finishedBanner = 0;
+
+  for (var s = 0; s < 26; s++) {
+    stars.push({
+      x: Math.floor(Math.random() * COLS),
+      y: 16 + Math.floor(Math.random() * 58),
+      sp: 0.6 + Math.random() * 2.2
+    });
+  }
+
+  function mapMidiToLane(midi) {
+    if (midi < 62) return 0;
+    if (midi < 64) return 1;
+    if (midi < 65) return 2;
+    if (midi < 67) return 3;
+    if (midi < 69) return 4;
+    if (midi < 71) return 5;
+    if (midi < 72) return 6;
+    return 7;
+  }
+
+  function startSong(idx) {
+    songIdx = idx % SONGS.length;
+    noteCursor = 0;
+    spawnTimer = 0.25;
+    orbs = [];
+    finishedBanner = 0;
+  }
+  startSong(0);
+
+  function spawnParticles(x, y, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 0.4 + Math.random() * 1.5;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, col: col, life: 16 + Math.floor(Math.random() * 14) });
+    }
+  }
+
+  function hitLane(lane) {
+    laneGlow[lane] = 10;
+    var best = null, bestDist = 999;
+    for (var i = 0; i < orbs.length; i++) {
+      var o = orbs[i];
+      if (o.hit) continue;
+      if (o.lane === lane) {
+        var d = Math.abs(o.y - HIT_Y);
+        if (d < 22 && d < bestDist) {
+          bestDist = d;
+          best = o;
+        }
+      }
+    }
+    if (!best) {
+      for (var j = 0; j < orbs.length; j++) {
+        var o2 = orbs[j];
+        if (!o2.hit && Math.abs(o2.lane - lane) <= 1 && Math.abs(o2.y - HIT_Y) < 14) {
+          best = o2;
+          break;
+        }
+      }
+    }
+
+    if (best) {
+      best.hit = true;
+      playNote(best.midi, best.beats);
+      score += 10;
+      spawnParticles(LANES[best.lane], HIT_Y, LANE_COLS[best.lane], 10);
+    } else {
+      playNote(FREE_NOTES[lane], 0.8);
+      spawnParticles(LANES[lane], HIT_Y, LANE_COLS[lane], 4);
+    }
+  }
+
+  function handleTap(px, py) {
+    unlockAudio();
+    if (px >= 2 && px <= 30 && py >= 2 && py <= 11) {
+      window.location.href = 'index.html';
+      return;
+    }
+    if (px >= 33 && px <= 79 && py >= 2 && py <= 11) {
+      startSong(songIdx + 1);
+      return;
+    }
+    if (px >= 82 && px <= 126 && py >= 2 && py <= 11) {
+      instIdx = (instIdx + 1) % INSTRUMENTS.length;
+      playNote(67, 0.6);
+      return;
+    }
+
+    var lane = Math.max(0, Math.min(7, Math.floor(px / 16)));
+    hitLane(lane);
+  }
+
+  function getPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var cx = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    var cy = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return { x: (cx - rect.left) / scale, y: (cy - rect.top) / scale };
+  }
+
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var rect = canvas.getBoundingClientRect();
+      handleTap((e.changedTouches[i].clientX - rect.left) / scale, (e.changedTouches[i].clientY - rect.top) / scale);
+    }
+  }, false);
+  canvas.addEventListener('mousedown', function (e) {
+    var p = getPos(e);
+    handleTap(p.x, p.y);
+  }, false);
+
+  function update(dt) {
+    t += dt;
+    if (finishedBanner > 0) finishedBanner -= dt;
+
+    var song = SONGS[songIdx];
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      var pair = song.notes[noteCursor];
+      orbs.push({
+        lane: mapMidiToLane(pair[0]),
+        midi: pair[0],
+        beats: pair[1],
+        y: 16,
+        hit: false
+      });
+      var secPerBeat = 60 / song.tempo;
+      spawnTimer = pair[1] * secPerBeat;
+      noteCursor++;
+      if (noteCursor >= song.notes.length) {
+        noteCursor = 0;
+        spawnTimer += 1.6;
+        finishedBanner = 2.0;
+      }
+    }
+
+    var speed = 34;
+    for (var i = orbs.length - 1; i >= 0; i--) {
+      var o = orbs[i];
+      o.y += speed * dt;
+      if (o.hit || o.y > ROWS) {
+        orbs.splice(i, 1);
+      }
+    }
+
+    for (var l = 0; l < 8; l++) {
+      if (laneGlow[l] > 0) laneGlow[l]--;
+    }
+
+    for (var k = particles.length - 1; k >= 0; k--) {
+      var pt = particles[k];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.life--;
+      if (pt.life <= 0) particles.splice(k, 1);
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0a0818';
+    ctx.fillRect(0, 0, COLS, ROWS);
+
+    for (var s = 0; s < stars.length; s++) {
+      ctx.fillStyle = Math.sin(t * stars[s].sp + s) > 0 ? '#6677aa' : '#282c48';
+      ctx.fillRect(stars[s].x, stars[s].y, 1, 1);
+    }
+
+    for (var l = 0; l < 8; l++) {
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(LANES[l], 14, 1, HIT_Y - 14);
+    }
+
+    ctx.fillStyle = '#334477';
+    ctx.fillRect(2, HIT_Y, COLS - 4, 1);
+
+    for (var l = 0; l < 8; l++) {
+      var kx = LANES[l] - 7;
+      var glow = laneGlow[l] > 0;
+      ctx.fillStyle = glow ? LANE_COLS[l] : '#1a1e38';
+      ctx.fillRect(kx, HIT_Y + 3, 14, 17);
+      ctx.fillStyle = LANE_COLS[l];
+      ctx.fillRect(kx, HIT_Y + 3, 14, 2);
+      ctx.fillRect(kx, HIT_Y + 19, 14, 1);
+      drawText(KEY_NAMES[l], LANES[l], HIT_Y + 9, glow ? '#0a0818' : '#b8c4e8', 'center');
+    }
+
+    for (var i = 0; i < orbs.length; i++) {
+      var o = orbs[i];
+      var ox = LANES[o.lane];
+      var oy = Math.round(o.y);
+      var inZone = Math.abs(oy - HIT_Y) < 12;
+      if (inZone) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ox - 5, oy - 5, 10, 10);
+      }
+      ctx.fillStyle = LANE_COLS[o.lane];
+      ctx.fillRect(ox - 4, oy - 3, 8, 6);
+      ctx.fillRect(ox - 3, oy - 4, 6, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox - 2, oy - 2, 2, 2);
+    }
+
+    for (var k = 0; k < particles.length; k++) {
+      ctx.fillStyle = particles[k].col;
+      ctx.fillRect(Math.round(particles[k].x), Math.round(particles[k].y), 1, 1);
+    }
+
+    if (finishedBanner > 0) {
+      drawText('BRAVO!', 64, 38, '#ffdd44', 'center');
+    }
+
+    ctx.fillStyle = '#140c22';
+    ctx.fillRect(2, 2, 28, 9);
+    ctx.fillStyle = '#ffe14d';
+    ctx.fillRect(2, 2, 28, 1);
+    ctx.fillRect(2, 10, 28, 1);
+    drawText('GAMES', 16, 4, '#ffe14d', 'center');
+
+    ctx.fillStyle = '#1b2848';
+    ctx.fillRect(33, 2, 46, 9);
+    ctx.fillStyle = '#42f5d4';
+    ctx.fillRect(33, 2, 46, 1);
+    ctx.fillRect(33, 10, 46, 1);
+    drawText(SONGS[songIdx].name, 56, 4, '#ffffff', 'center');
+
+    ctx.fillStyle = '#2d1842';
+    ctx.fillRect(82, 2, 44, 9);
+    ctx.fillStyle = '#ff5fa8';
+    ctx.fillRect(82, 2, 44, 1);
+    ctx.fillRect(82, 10, 44, 1);
+    drawText(INSTRUMENTS[instIdx], 104, 4, '#ffffff', 'center');
+
+    drawText('SCORE:' + score, 64, 14, '#ffdd44', 'center');
+  }
+
+  var last = 0;
+  function loop(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    update(dt);
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

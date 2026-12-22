@@ -1,0 +1,9 @@
+{
+  "name": "ipad-games",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pixel-art games for an old iPad: black hole, baby dragon, unicorn roundup",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

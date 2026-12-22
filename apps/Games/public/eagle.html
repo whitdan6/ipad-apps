@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Eagle Dive</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a3048;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '0': [0x7,0x5,0x5,0x5,0x7],
+    '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7], '3': [0x7,0x1,0x7,0x1,0x7],
+    '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7], '6': [0x7,0x4,0x7,0x5,0x7],
+    '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7], '9': [0x7,0x5,0x7,0x1,0x7],
+    '!': [0x2,0x2,0x2,0x0,0x2], ':': [0x0,0x2,0x0,0x2,0x0], ' ': [0x0,0x0,0x0,0x0,0x0],
+    '-': [0x0,0x0,0x7,0x0,0x0], "'": [0x2,0x2,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align) {
+    txt = String(txt).toUpperCase();
+    var w = txt.length * 4 - 1;
+    var sx = align === 'center' ? Math.round(x - w / 2) : (align === 'right' ? x - w : x);
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) ctx.fillRect(sx + i * 4 + c, y + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function tone(freq, dur, type) {
+    try {
+      if (!audioCtx) return;
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.07, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // Eagle Dive — fly high, swoop for ground critters; mistimed dive misses
+  var SKY_TOP = 12;
+  var GROUND_Y = 82;
+  var FLY_Y = 28;
+  var DIVE_Y = 74;
+
+  var eagleX = 40;
+  var eagleY = FLY_Y;
+  var eagleVx = 0;
+  var state = 'fly'; // fly | dive | climb | miss | catch
+  var stateT = 0;
+  var wing = 0;
+  var diveTargetX = 0;
+  var heldKind = null;
+  var cool = 0;
+
+  var score = 0;
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('eagleDiveBest') || '0', 10) || 0; } catch (e) { best = 0; }
+  var lives = 3;
+  var streak = 0;
+  var dead = false;
+  var started = false;
+  var prey = [];
+  var rocks = [];
+  var clouds = [];
+  var hills = [];
+  var particles = [];
+  var floaters = [];
+  var spawnT = 0;
+  var nextSpawn = 1.2;
+  var scroll = 36;
+  var t = 0;
+  var swipeStart = null;
+  var swipeHintT = 5;
+  var banner = '';
+  var bannerT = 0;
+  var missFlash = 0;
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function irand(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+  function spawnParticles(px, py, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var s = 0.3 + Math.random() * 1.4;
+      particles.push({
+        x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        col: col, life: 8 + Math.floor(Math.random() * 12)
+      });
+    }
+  }
+
+  function showBanner(msg, dur) {
+    banner = msg;
+    bannerT = dur || 1.0;
+  }
+
+  function resetGame() {
+    eagleX = 40;
+    eagleY = FLY_Y;
+    eagleVx = 0;
+    state = 'fly';
+    stateT = 0;
+    wing = 0;
+    heldKind = null;
+    cool = 0;
+    score = 0;
+    lives = 3;
+    streak = 0;
+    dead = false;
+    started = false;
+    prey = [];
+    rocks = [];
+    particles = [];
+    floaters = [];
+    spawnT = 0;
+    nextSpawn = 1.0;
+    scroll = 36;
+    swipeHintT = 5;
+    banner = '';
+    bannerT = 0;
+    missFlash = 0;
+    clouds = [];
+    hills = [];
+    var i;
+    for (i = 0; i < 5; i++) {
+      clouds.push({ x: i * 30 + rand(0, 10), y: 16 + irand(0, 10), w: 10 + irand(0, 8) });
+    }
+    for (i = 0; i < 6; i++) {
+      hills.push({ x: i * 28 - 10, h: 6 + irand(0, 8), col: i % 2 ? '#3a6a3a' : '#2d5a2d' });
+    }
+  }
+  resetGame();
+
+  function spawnPrey() {
+    var roll = Math.random();
+    var kind, pts, w;
+    if (roll < 0.38) { kind = 'fish'; pts = 10; w = 8; }
+    else if (roll < 0.68) { kind = 'mouse'; pts = 15; w = 6; }
+    else if (roll < 0.90) { kind = 'bunny'; pts = 25; w = 8; }
+    else { kind = 'star'; pts = 40; w = 6; }
+    prey.push({
+      x: COLS + 8 + rand(0, 20),
+      y: GROUND_Y - 2,
+      kind: kind,
+      pts: pts,
+      w: w,
+      bob: Math.random() * Math.PI * 2,
+      caught: false
+    });
+  }
+
+  function spawnRock() {
+    rocks.push({
+      x: COLS + 10 + rand(0, 30),
+      y: GROUND_Y - 1,
+      w: 6 + irand(0, 3),
+      h: 4 + irand(0, 3)
+    });
+  }
+
+  function beginRun() {
+    if (!started && !dead) {
+      started = true;
+      tone(440, 0.08, 'triangle');
+      tone(660, 0.1, 'triangle');
+    }
+  }
+
+  function tryDive() {
+    if (dead || !started) return;
+    if (state !== 'fly' || cool > 0) return;
+    state = 'dive';
+    stateT = 0;
+    diveTargetX = eagleX;
+    tone(320, 0.12, 'sawtooth');
+    swipeHintT = 0;
+  }
+
+  function loseLife(reason) {
+    lives -= 1;
+    streak = 0;
+    spawnParticles(eagleX, eagleY, '#ff8866', 10);
+    tone(180, 0.15, 'square');
+    showBanner(reason || 'OOPS', 0.9);
+    if (lives <= 0) {
+      dead = true;
+      if (score > best) {
+        best = score;
+        try { localStorage.setItem('eagleDiveBest', String(best)); } catch (e) {}
+      }
+      tone(140, 0.25, 'square');
+    } else {
+      state = 'climb';
+      stateT = 0;
+      heldKind = null;
+      cool = 0.4;
+    }
+  }
+
+  function update(dt) {
+    t += dt;
+    wing += dt * (state === 'dive' ? 18 : 10);
+    if (bannerT > 0) bannerT -= dt;
+    if (cool > 0) cool -= dt;
+    if (missFlash > 0) missFlash -= dt;
+    if (swipeHintT > 0 && started) swipeHintT -= dt;
+
+    var i, p, r;
+
+    // Atmosphere scroll always when started
+    if (started && !dead) {
+      scroll = 36 + Math.min(28, score * 0.08);
+      for (i = 0; i < clouds.length; i++) {
+        clouds[i].x -= scroll * 0.15 * dt;
+        if (clouds[i].x < -20) clouds[i].x = COLS + rand(5, 40);
+      }
+      for (i = 0; i < hills.length; i++) {
+        hills[i].x -= scroll * 0.35 * dt;
+        if (hills[i].x < -30) {
+          hills[i].x = COLS + rand(0, 20);
+          hills[i].h = 6 + irand(0, 8);
+        }
+      }
+
+      // Steer while flying / climbing
+      if (state === 'fly' || state === 'climb') {
+        eagleX += eagleVx * dt;
+        eagleVx *= Math.pow(0.08, dt);
+        if (eagleX < 10) eagleX = 10;
+        if (eagleX > COLS - 10) eagleX = COLS - 10;
+      }
+
+      if (state === 'fly') {
+        eagleY = FLY_Y + Math.sin(t * 3) * 1.5;
+        spawnT += dt;
+        if (spawnT >= nextSpawn) {
+          spawnT = 0;
+          nextSpawn = Math.max(0.7, 1.4 - score * 0.008) + rand(0, 0.5);
+          spawnPrey();
+          if (Math.random() < 0.35 + Math.min(0.35, score * 0.002)) spawnRock();
+        }
+      } else if (state === 'dive') {
+        stateT += dt;
+        // Fast swoop toward ground; slight forward drift
+        eagleY += 110 * dt;
+        eagleX += 8 * dt;
+        if (eagleX > COLS - 8) eagleX = COLS - 8;
+        if (eagleY >= DIVE_Y) {
+          eagleY = DIVE_Y;
+          // Catch window near talons
+          var caught = null;
+          for (i = 0; i < prey.length; i++) {
+            p = prey[i];
+            if (p.caught) continue;
+            if (Math.abs(p.x - eagleX) < (p.w * 0.55 + 5) && Math.abs(p.y - eagleY) < 10) {
+              caught = p;
+              break;
+            }
+          }
+          // Rock collision while diving
+          for (i = 0; i < rocks.length; i++) {
+            r = rocks[i];
+            if (Math.abs(r.x - eagleX) < (r.w * 0.5 + 4) && eagleY > GROUND_Y - r.h - 6) {
+              loseLife('ROCK!');
+              return;
+            }
+          }
+          if (caught) {
+            caught.caught = true;
+            heldKind = caught.kind;
+            var bonus = caught.pts + streak * 5;
+            score += bonus;
+            streak += 1;
+            spawnParticles(eagleX, eagleY, '#ffee66', 12);
+            floaters.push({ x: eagleX, y: eagleY - 6, txt: '+' + bonus, life: 1.0, col: '#ffee66' });
+            tone(523, 0.08, 'triangle');
+            tone(784, 0.12, 'triangle');
+            if (streak >= 3 && streak % 3 === 0) showBanner('STREAK ' + streak + '!', 0.8);
+            state = 'catch';
+            stateT = 0;
+          } else {
+            // Mistimed dive — miss
+            missFlash = 0.5;
+            streak = 0;
+            spawnParticles(eagleX, GROUND_Y, '#c4a06a', 14);
+            floaters.push({ x: eagleX, y: eagleY - 8, txt: 'MISS!', life: 0.9, col: '#ff8866' });
+            tone(220, 0.1, 'square');
+            tone(160, 0.14, 'square');
+            showBanner('MISS!', 0.7);
+            state = 'miss';
+            stateT = 0;
+          }
+        }
+      } else if (state === 'miss') {
+        stateT += dt;
+        eagleY = DIVE_Y + Math.sin(stateT * 20) * 0.8;
+        if (stateT > 0.45) {
+          state = 'climb';
+          stateT = 0;
+          cool = 0.25;
+        }
+      } else if (state === 'catch') {
+        stateT += dt;
+        if (stateT > 0.2) {
+          state = 'climb';
+          stateT = 0;
+        }
+      } else if (state === 'climb') {
+        stateT += dt;
+        eagleY -= 70 * dt;
+        eagleX += 4 * dt;
+        if (eagleY <= FLY_Y) {
+          eagleY = FLY_Y;
+          state = 'fly';
+          stateT = 0;
+          heldKind = null;
+        }
+      }
+
+      // Scroll prey & rocks
+      for (i = prey.length - 1; i >= 0; i--) {
+        p = prey[i];
+        if (p.caught) {
+          prey.splice(i, 1);
+          continue;
+        }
+        p.x -= scroll * dt;
+        p.bob += dt * 4;
+        if (p.x < -16) prey.splice(i, 1);
+      }
+      for (i = rocks.length - 1; i >= 0; i--) {
+        rocks[i].x -= scroll * dt;
+        if (rocks[i].x < -16) rocks.splice(i, 1);
+      }
+    }
+
+    for (i = particles.length - 1; i >= 0; i--) {
+      particles[i].x += particles[i].vx;
+      particles[i].y += particles[i].vy;
+      particles[i].life -= 1;
+      if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+    for (i = floaters.length - 1; i >= 0; i--) {
+      floaters[i].y -= 12 * dt;
+      floaters[i].life -= dt;
+      if (floaters[i].life <= 0) floaters.splice(i, 1);
+    }
+  }
+
+  function drawSky() {
+    var g;
+    // Gradient bands (no CSS gradient — fillRect strips)
+    ctx.fillStyle = '#4a7ab8';
+    ctx.fillRect(0, 0, COLS, 28);
+    ctx.fillStyle = '#5a8ac0';
+    ctx.fillRect(0, 28, COLS, 20);
+    ctx.fillStyle = '#6a9ac8';
+    ctx.fillRect(0, 48, COLS, 18);
+    ctx.fillStyle = '#7aa8c8';
+    ctx.fillRect(0, 66, COLS, GROUND_Y - 66);
+    // Sun
+    ctx.fillStyle = '#ffe566';
+    ctx.fillRect(108, 16, 6, 6);
+    ctx.fillStyle = '#ffcc44';
+    ctx.fillRect(109, 17, 4, 4);
+    // Clouds
+    for (g = 0; g < clouds.length; g++) {
+      var c = clouds[g];
+      ctx.fillStyle = '#e8f0f8';
+      ctx.fillRect(Math.round(c.x), Math.round(c.y), c.w, 3);
+      ctx.fillRect(Math.round(c.x + 2), Math.round(c.y - 2), c.w - 3, 3);
+    }
+    // Hills
+    for (g = 0; g < hills.length; g++) {
+      var h = hills[g];
+      ctx.fillStyle = h.col;
+      ctx.fillRect(Math.round(h.x), GROUND_Y - h.h, 24, h.h);
+      ctx.fillStyle = '#4a7a4a';
+      ctx.fillRect(Math.round(h.x + 4), GROUND_Y - h.h - 2, 10, 3);
+    }
+    // Ground
+    ctx.fillStyle = '#5a8a3a';
+    ctx.fillRect(0, GROUND_Y, COLS, ROWS - GROUND_Y);
+    ctx.fillStyle = '#4a7a2a';
+    ctx.fillRect(0, GROUND_Y, COLS, 2);
+    // Grass tufts
+    ctx.fillStyle = '#6aaa44';
+    for (g = 0; g < 16; g++) {
+      var gx = Math.round(((g * 11) - (t * scroll * 0.4)) % COLS);
+      if (gx < 0) gx += COLS;
+      ctx.fillRect(gx, GROUND_Y - 2, 1, 2);
+    }
+  }
+
+  function drawPrey(p) {
+    var x = Math.round(p.x);
+    var y = Math.round(p.y + Math.sin(p.bob) * 0.8);
+    if (p.kind === 'fish') {
+      ctx.fillStyle = '#55ccee';
+      ctx.fillRect(x - 3, y - 2, 7, 3);
+      ctx.fillStyle = '#ff9944';
+      ctx.fillRect(x + 3, y - 1, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 2, y - 1, 1, 1);
+    } else if (p.kind === 'mouse') {
+      ctx.fillStyle = '#a89070';
+      ctx.fillRect(x - 2, y - 2, 5, 3);
+      ctx.fillStyle = '#c4a888';
+      ctx.fillRect(x + 2, y - 3, 2, 2);
+      ctx.fillStyle = '#886644';
+      ctx.fillRect(x - 3, y - 1, 1, 1);
+    } else if (p.kind === 'bunny') {
+      ctx.fillStyle = '#f0e0d0';
+      ctx.fillRect(x - 3, y - 3, 6, 4);
+      ctx.fillStyle = '#e8d0c0';
+      ctx.fillRect(x - 2, y - 6, 1, 3);
+      ctx.fillRect(x + 1, y - 6, 1, 3);
+      ctx.fillStyle = '#ff8899';
+      ctx.fillRect(x + 1, y - 1, 1, 1);
+    } else {
+      // star treat
+      ctx.fillStyle = '#ffee55';
+      ctx.fillRect(x - 1, y - 3, 3, 5);
+      ctx.fillRect(x - 3, y - 1, 7, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y - 1, 1, 1);
+    }
+  }
+
+  function drawRock(r) {
+    var x = Math.round(r.x);
+    var y = Math.round(r.y);
+    ctx.fillStyle = '#6a6a68';
+    ctx.fillRect(x - Math.floor(r.w / 2), y - r.h, r.w, r.h);
+    ctx.fillStyle = '#8a8a86';
+    ctx.fillRect(x - Math.floor(r.w / 2) + 1, y - r.h + 1, Math.max(1, r.w - 3), 2);
+  }
+
+  function drawEagle() {
+    var x = Math.round(eagleX);
+    var y = Math.round(eagleY);
+    var flap = Math.sin(wing) > 0 ? 1 : -1;
+    if (state === 'dive') flap = -1;
+    // Wings
+    ctx.fillStyle = '#5a4030';
+    if (state === 'dive') {
+      ctx.fillRect(x - 8, y - 1, 6, 2);
+      ctx.fillRect(x + 2, y - 1, 6, 2);
+    } else {
+      ctx.fillRect(x - 8, y - 1 - flap, 6, 2);
+      ctx.fillRect(x + 2, y - 1 + flap, 6, 2);
+    }
+    // Body
+    ctx.fillStyle = '#7a5538';
+    ctx.fillRect(x - 3, y - 2, 7, 5);
+    // Head
+    ctx.fillStyle = '#c8a878';
+    ctx.fillRect(x + 3, y - 3, 4, 3);
+    // Beak
+    ctx.fillStyle = '#ffaa33';
+    ctx.fillRect(x + 6, y - 2, 3, 2);
+    // Eye
+    ctx.fillStyle = '#221100';
+    ctx.fillRect(x + 5, y - 2, 1, 1);
+    // Tail
+    ctx.fillStyle = '#5a4030';
+    ctx.fillRect(x - 5, y, 2, 2);
+    // Talons
+    ctx.fillStyle = '#ffcc44';
+    if (state === 'dive' || state === 'miss' || state === 'catch') {
+      ctx.fillRect(x - 1, y + 3, 1, 3);
+      ctx.fillRect(x + 2, y + 3, 1, 3);
+    } else {
+      ctx.fillRect(x, y + 3, 1, 2);
+      ctx.fillRect(x + 2, y + 3, 1, 2);
+    }
+    // Held prey
+    if (heldKind && (state === 'catch' || state === 'climb')) {
+      ctx.fillStyle = heldKind === 'fish' ? '#55ccee' : (heldKind === 'star' ? '#ffee55' : '#f0e0d0');
+      ctx.fillRect(x, y + 5, 4, 2);
+    }
+  }
+
+  function draw() {
+    drawSky();
+
+    var i;
+    for (i = 0; i < rocks.length; i++) drawRock(rocks[i]);
+    for (i = 0; i < prey.length; i++) drawPrey(prey[i]);
+
+    if (!dead || lives > 0) drawEagle();
+
+    for (i = 0; i < particles.length; i++) {
+      ctx.fillStyle = particles[i].col;
+      ctx.fillRect(Math.round(particles[i].x), Math.round(particles[i].y), 1, 1);
+    }
+    for (i = 0; i < floaters.length; i++) {
+      drawText(floaters[i].txt, Math.round(floaters[i].x), Math.round(floaters[i].y), floaters[i].col, 'center');
+    }
+
+    if (missFlash > 0) {
+      ctx.fillStyle = 'rgba(180,80,40,' + (missFlash * 0.35) + ')';
+      ctx.fillRect(0, GROUND_Y - 4, COLS, 8);
+    }
+
+    // HUD — GAMES button
+    ctx.fillStyle = '#140c22';
+    ctx.fillRect(2, 2, 28, 9);
+    ctx.fillStyle = '#ffe14d';
+    ctx.fillRect(2, 2, 28, 1);
+    ctx.fillRect(2, 10, 28, 1);
+    drawText('GAMES', 16, 4, '#ffe14d', 'center');
+
+    drawText('S:' + score, 48, 4, '#ffdd44', 'left');
+    drawText('BEST:' + best, 88, 4, '#88eef8', 'left');
+
+    // Lives as heart-ish ticks
+    ctx.fillStyle = '#ff6688';
+    for (i = 0; i < lives; i++) {
+      ctx.fillRect(48 + i * 6, 11, 4, 3);
+    }
+
+    if (bannerT > 0 && banner) {
+      drawText(banner, 64, 18, '#ffffff', 'center');
+    }
+
+    if (!started && !dead) {
+      ctx.fillStyle = 'rgba(10,24,40,0.6)';
+      ctx.fillRect(14, 32, 100, 32);
+      drawText('EAGLE DIVE', 64, 38, '#ffcc66', 'center');
+      drawText('TAP OR SWIPE DOWN', 64, 48, '#ffeeaa', 'center');
+      drawText('TO SWOOP', 64, 56, '#ffeeaa', 'center');
+    }
+
+    if (started && !dead && swipeHintT > 0) {
+      drawText('LR STEER  DOWN DIVE', 64, 90, '#6688aa', 'center');
+    }
+
+    if (dead) {
+      ctx.fillStyle = 'rgba(10,20,40,0.85)';
+      ctx.fillRect(22, 28, 84, 46);
+      ctx.strokeStyle = '#ffcc66';
+      ctx.strokeRect(22.5, 28.5, 83, 45);
+      drawText('OOPS!', 64, 36, '#ff7788', 'center');
+      drawText('SCORE:' + score, 64, 46, '#ffdd44', 'center');
+      ctx.fillStyle = '#5a4028';
+      ctx.fillRect(34, 54, 60, 14);
+      ctx.strokeStyle = '#ffcc66';
+      ctx.strokeRect(34.5, 54.5, 59, 13);
+      drawText('PLAY AGAIN', 64, 58, '#ffffff', 'center');
+    }
+  }
+
+  function getPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var cx, cy;
+    if (evt.touches && evt.touches[0]) {
+      cx = evt.touches[0].clientX;
+      cy = evt.touches[0].clientY;
+    } else if (evt.changedTouches && evt.changedTouches[0]) {
+      cx = evt.changedTouches[0].clientX;
+      cy = evt.changedTouches[0].clientY;
+    } else {
+      cx = evt.clientX;
+      cy = evt.clientY;
+    }
+    return { x: (cx - rect.left) / scale, y: (cy - rect.top) / scale };
+  }
+
+  function onStart(p) {
+    unlockAudio();
+    if (p.x >= 2 && p.x <= 30 && p.y >= 2 && p.y <= 11) {
+      window.location.href = 'index.html';
+      return;
+    }
+    if (dead) {
+      if (p.x >= 34 && p.x <= 94 && p.y >= 54 && p.y <= 68) {
+        resetGame();
+      }
+      return;
+    }
+    swipeStart = p;
+  }
+
+  function onMove(p) {
+    if (!swipeStart || dead) return;
+    var dx = p.x - swipeStart.x;
+    var dy = p.y - swipeStart.y;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+      beginRun();
+      if (Math.abs(dy) > Math.abs(dx) && dy > 0) {
+        tryDive();
+      } else if (Math.abs(dx) >= Math.abs(dy)) {
+        eagleVx = dx > 0 ? 55 : -55;
+        tone(400, 0.04, 'triangle');
+      }
+      swipeStart = null;
+      swipeHintT = 0;
+    }
+  }
+
+  function onEnd(p) {
+    // Short tap = dive (kid-friendly)
+    if (swipeStart && !dead) {
+      var dx = p.x - swipeStart.x;
+      var dy = p.y - swipeStart.y;
+      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) {
+        beginRun();
+        tryDive();
+        swipeHintT = 0;
+      }
+    }
+    swipeStart = null;
+  }
+
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    onStart(getPos(e));
+  }, false);
+  canvas.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    onMove(getPos(e));
+  }, false);
+  canvas.addEventListener('touchend', function (e) {
+    e.preventDefault();
+    onEnd(getPos(e));
+  }, false);
+  canvas.addEventListener('mousedown', function (e) {
+    onStart(getPos(e));
+  }, false);
+  canvas.addEventListener('mousemove', function (e) {
+    if (swipeStart) onMove(getPos(e));
+  }, false);
+  canvas.addEventListener('mouseup', function (e) {
+    onEnd(getPos(e));
+  }, false);
+
+  document.addEventListener('keydown', function (e) {
+    if (dead && e.keyCode === 32) { resetGame(); return; }
+    beginRun();
+    if (e.keyCode === 37) eagleVx = -55;
+    else if (e.keyCode === 39) eagleVx = 55;
+    else if (e.keyCode === 40 || e.keyCode === 32) tryDive();
+  }, false);
+
+  var last = 0;
+  function loop(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    update(dt);
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

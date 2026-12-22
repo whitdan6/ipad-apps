@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Garage</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; background: #000; overflow: hidden;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  #game {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  #back {
+    position: absolute; top: 8px; left: 8px; z-index: 3;
+    font: bold 18px Courier, monospace; color: #ffe14d; background: #140c22;
+    border: 3px solid #ffe14d; padding: 6px 10px; text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<a id="back" href="index.html">GAMES</a>
+<script>
+(function () {
+  var COLS = 256, ROWS = 192;
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var cell = 4;
+
+  function loadArt(src) { var img = new Image(); img.src = src; return img; }
+  var shopImg = loadArt('assets/garage/shop.png');
+  var trackImg = loadArt('assets/garage/track.png');
+  var tireImg = loadArt('assets/garage/tire.png');
+  var lugImg = loadArt('assets/garage/lug.png');
+  var wrenchImg = loadArt('assets/garage/wrench.png');
+  var bucketImg = loadArt('assets/garage/bucket.png');
+
+  var KITS = [
+    { id: 'megalodon', name: 'SHARK', body: '#125cb0', accent: '#e2ecf2' },
+    { id: 'mutt', name: 'MUTT', body: '#9c602e', accent: '#ecc478' },
+    { id: 'digger', name: 'DIGGER', body: '#106c36', accent: '#d6d2c4' },
+    { id: 'kraken', name: 'KRAKEN', body: '#5c249c', accent: '#2ac4b0' },
+    { id: 'dragon', name: 'DRAGON', body: '#b0241c', accent: '#f2b020' }
+  ];
+  var FRAME = ['rail', 'towers', 'arms', 'cage', 'bed', 'hoop'];
+  var NEEDS = { rail: [], towers: ['rail'], arms: ['towers'], cage: ['rail'], bed: ['rail'], hoop: ['rail'] };
+  var WELDS = [
+    { id: 'rear', x: 0.20, y: 0.83 }, { id: 'front', x: 0.80, y: 0.83 },
+    { id: 'cage', x: 0.52, y: 0.32 }, { id: 'bed', x: 0.12, y: 0.46 },
+    { id: 'hoop', x: 0.92, y: 0.62 }, { id: 'arm', x: 0.36, y: 0.70 }
+  ];
+  var PANELS = ['nose', 'cabin', 'tail', 'skirt', 'crest'];
+  var STICKERS = ['flames', 'bolt', 'star', 'flag'];
+  var SPOTS = [
+    { id: 'hood', x: 0.76, y: 0.50 }, { id: 'door', x: 0.50, y: 0.46 },
+    { id: 'bed', x: 0.24, y: 0.48 }, { id: 'skirt', x: 0.42, y: 0.68 }
+  ];
+  var TR = { x: 98, y: 46, w: 146, h: 96 };
+
+  var kit, stage, held, fitted, welds, panels, painted, stickers, wheels, history, phase, cutT, hint, flash;
+  var particles = [];
+  var dragActive = false;
+  var dragMoved = false;
+  var dragStart = { x: 0, y: 0 };
+  var pointer = { x: 0, y: 0 };
+  var animT = 0;
+
+  // Web Audio (iOS 9 safe)
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function tone(freq, dur, type, vol) {
+    try {
+      if (!audioCtx) return;
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function spawnSparks(gx, gy, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var s = 0.5 + Math.random() * 1.8;
+      particles.push({
+        x: gx, y: gy,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.3,
+        col: col, life: 14 + Math.floor(Math.random() * 14)
+      });
+    }
+  }
+
+  function freshWheels() {
+    return [{ on: false, lugs: [0, 0, 0] }, { on: false, lugs: [0, 0, 0] }];
+  }
+  function resetAll() {
+    kit = null; stage = 'pick'; held = null;
+    fitted = {}; welds = {}; panels = {}; painted = false; stickers = {};
+    wheels = freshWheels(); history = []; phase = 'repair'; cutT = 0; flash = 0;
+    particles = [];
+    dragActive = false; dragMoved = false;
+    hint = 'TAP A MONSTER TRUCK';
+  }
+  function kitInfo() {
+    for (var i = 0; i < KITS.length; i++) if (KITS[i].id === kit) return KITS[i];
+    return null;
+  }
+  function hasAll(list, bag) {
+    for (var i = 0; i < list.length; i++) if (!bag[list[i]]) return false;
+    return true;
+  }
+  function readyPart(id) {
+    var need = NEEDS[id];
+    for (var i = 0; i < need.length; i++) if (!fitted[need[i]]) return false;
+    return true;
+  }
+  function count(what) {
+    var n = 0, i, k;
+    if (what === 'tires') { for (i = 0; i < 2; i++) if (wheels[i].on) n++; return n; }
+    for (i = 0; i < 2; i++) for (k = 0; k < 3; k++) {
+      if (what === 'placed' && wheels[i].lugs[k] > 0) n++;
+      if (what === 'tight' && wheels[i].lugs[k] === 2) n++;
+    }
+    return n;
+  }
+  function truckReady() { return count('tires') === 2 && count('tight') === 6; }
+  function emptyLug(i) {
+    for (var k = 0; k < 3; k++) if (wheels[i].lugs[k] === 0) return k;
+    return -1;
+  }
+  function looseLug(i) {
+    for (var k = 0; k < 3; k++) if (wheels[i].lugs[k] === 1) return k;
+    return -1;
+  }
+  function weldCount() {
+    var n = 0;
+    for (var i = 0; i < WELDS.length; i++) if (welds[WELDS[i].id]) n++;
+    return n;
+  }
+
+  function layout() {
+    cell = Math.max(1, Math.floor(Math.min(window.innerWidth / COLS, window.innerHeight / ROWS)));
+    canvas.width = COLS * cell;
+    canvas.height = ROWS * cell;
+  }
+  function local(cx, cy) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left) / cell, y: (cy - r.top) / cell };
+  }
+  function hit(b, p) { return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; }
+
+  function buttons() {
+    var list = [], i, y, part;
+    list.push({ id: 'undo', label: 'UNDO', x: 150, y: 4, w: 46, h: 16 });
+    list.push({ id: 'reset', label: 'RESET', x: 202, y: 4, w: 50, h: 16 });
+
+    if (phase === 'cutscene') {
+      if (cutT > 1.6) {
+        if (!truckReady()) {
+          list.push({ id: 'undo', label: 'FIX IT', x: 76, y: 156, w: 52, h: 18, active: true });
+          list.push({ id: 'reset', label: 'NEW TRUCK', x: 134, y: 156, w: 62, h: 18 });
+        } else {
+          list.push({ id: 'race', label: 'RACE AGAIN', x: 64, y: 156, w: 64, h: 18, active: true });
+          list.push({ id: 'reset', label: 'NEW TRUCK', x: 134, y: 156, w: 62, h: 18 });
+        }
+      }
+      return list;
+    }
+
+    y = 36;
+    function add(id, label, isHeld, isReady) {
+      list.push({ id: id, label: label, x: 4, y: y, w: 84, h: 18, active: !!isHeld, accent: !!isReady });
+      y += 22;
+    }
+
+    if (stage === 'pick') {
+      for (i = 0; i < KITS.length; i++) add('kit-' + KITS[i].id, KITS[i].name, false, false);
+    } else if (stage === 'frame') {
+      for (i = 0; i < FRAME.length; i++) {
+        part = FRAME[i];
+        if (!fitted[part] && readyPart(part)) {
+          add('frame-' + part, part.toUpperCase(), held === part, false);
+        }
+      }
+    } else if (stage === 'weld') {
+      add('torch', held === 'torch' ? 'TORCH ON' : 'TORCH', held === 'torch', false);
+    } else if (stage === 'body') {
+      for (i = 0; i < PANELS.length; i++) {
+        if (!panels[PANELS[i]]) {
+          add('panel-' + PANELS[i], PANELS[i].toUpperCase(), held === PANELS[i], false);
+        }
+      }
+    } else if (stage === 'paint') {
+      add('can', held === 'can' ? 'SPRAY ON' : 'PAINT CAN', held === 'can', false);
+    } else if (stage === 'stickers') {
+      for (i = 0; i < STICKERS.length; i++) {
+        add('sticker-' + STICKERS[i], STICKERS[i].toUpperCase(), held === ('sticker:' + STICKERS[i]), false);
+      }
+      add('done', 'DONE ->', false, true);
+    } else if (stage === 'tires') {
+      add('tire', 'TIRE (' + count('tires') + '/2)', held === 'tire', false);
+      add('nut', 'NUTS (' + count('placed') + '/6)', held === 'nut', false);
+      add('wrench', 'WRENCH (' + count('tight') + '/6)', held === 'wrench', false);
+      add('race', 'RACE!', false, truckReady());
+    }
+    return list;
+  }
+
+  function truckSpots() {
+    var list = [], i, axleX;
+    if (phase !== 'repair') return list;
+    if (stage === 'frame' && held && !fitted[held] && readyPart(held)) {
+      list.push({ id: 'bay', x: TR.x, y: TR.y, w: TR.w, h: TR.h, mark: true });
+    }
+    if (stage === 'body' && held && !panels[held]) {
+      list.push({ id: 'bay', x: TR.x, y: TR.y, w: TR.w, h: TR.h, mark: true });
+    }
+    if (stage === 'weld' && held === 'torch') {
+      for (i = 0; i < WELDS.length; i++) {
+        if (welds[WELDS[i].id]) continue;
+        list.push({ id: 'weld-' + WELDS[i].id, x: TR.x + WELDS[i].x * TR.w - 11, y: TR.y + WELDS[i].y * TR.h - 11, w: 22, h: 22, mark: true });
+      }
+    }
+    if (stage === 'paint' && held === 'can') {
+      list.push({ id: 'spray', x: TR.x, y: TR.y, w: TR.w, h: TR.h, mark: true });
+    }
+    if (stage === 'stickers' && held && held.indexOf('sticker:') === 0) {
+      for (i = 0; i < SPOTS.length; i++) {
+        if (stickers[SPOTS[i].id]) continue;
+        list.push({ id: 'spot-' + SPOTS[i].id, x: TR.x + SPOTS[i].x * TR.w - 12, y: TR.y + SPOTS[i].y * TR.h - 12, w: 24, h: 24, mark: true });
+      }
+    }
+    if (stage === 'tires') {
+      for (i = 0; i < 2; i++) {
+        axleX = TR.x + (i === 0 ? 0.168 : 0.821) * TR.w;
+        list.push({ id: 'axle-' + i, x: axleX - 24, y: TR.y + TR.h * 0.91 - 24, w: 48, h: 48, mark: (held === 'tire' && !wheels[i].on) || (held === 'nut' && wheels[i].on && emptyLug(i) >= 0) || (held === 'wrench' && wheels[i].on && looseLug(i) >= 0) });
+      }
+    }
+    return list;
+  }
+
+  function setHint() {
+    if (phase !== 'repair') { hint = ''; return; }
+    if (stage === 'pick') hint = 'TAP A MONSTER TRUCK';
+    else if (stage === 'frame') hint = held ? 'DROP ON TRUCK JIG' : 'DRAG OR TAP FRAME PART';
+    else if (stage === 'weld') hint = held === 'torch' ? 'TAP OR DRAG TO JOINTS' : 'TAP TORCH TO WELD';
+    else if (stage === 'body') hint = held ? 'DROP ON TRUCK JIG' : 'DRAG OR TAP BODY PANEL';
+    else if (stage === 'paint') hint = held === 'can' ? 'TAP TRUCK TO SPRAY' : 'DRAG OR TAP PAINT CAN';
+    else if (stage === 'stickers') hint = held ? 'TAP A SPOT ON TRUCK' : 'ADD DECALS OR TAP DONE';
+    else if (held === 'tire') hint = 'TAP OR DROP ON AN AXLE';
+    else if (held === 'nut') hint = 'TAP WHEEL TO ADD NUTS';
+    else if (held === 'wrench') hint = 'TAP WHEEL TO TIGHTEN';
+    else if (count('tires') < 2) hint = 'DRAG OR TAP TIRE -> AXLE';
+    else if (count('placed') < 6) hint = 'PUT 3 NUTS ON EACH WHEEL';
+    else if (count('tight') < 6) hint = 'TIGHTEN NUTS WITH WRENCH';
+    else hint = 'READY! TAP RACE!';
+  }
+
+  function enter(next) {
+    stage = next; held = null; flash = 0.4;
+  }
+
+  function undo() {
+    var item;
+    if (phase === 'cutscene') { phase = 'repair'; stage = 'tires'; held = null; return; }
+    item = history.pop();
+    held = null;
+    if (!item) return;
+    if (item.k === 'kit') { kit = null; stage = 'pick'; }
+    else if (item.k === 'frame') { delete fitted[item.id]; stage = 'frame'; }
+    else if (item.k === 'weld') { delete welds[item.id]; stage = 'weld'; }
+    else if (item.k === 'panel') { delete panels[item.id]; stage = 'body'; }
+    else if (item.k === 'paint') { painted = false; stage = 'paint'; }
+    else if (item.k === 'sticker') { delete stickers[item.spot]; stage = 'stickers'; }
+    else if (item.k === 'done') { stage = 'stickers'; wheels = freshWheels(); }
+    else if (item.k === 'wheel') { wheels[item.i].on = false; wheels[item.i].lugs = [0, 0, 0]; stage = 'tires'; }
+    else if (item.k === 'lug') { wheels[item.i].lugs[item.n] = 0; stage = 'tires'; }
+    else if (item.k === 'tight') { wheels[item.i].lugs[item.n] = 1; stage = 'tires'; }
+  }
+
+  function tap(id) {
+    var name, i, n;
+    if (id === 'reset') { resetAll(); tone(220, 0.1, 'triangle'); return; }
+    if (id === 'undo') { undo(); tone(300, 0.08, 'triangle'); return; }
+    if (id === 'race' && (stage === 'tires' || phase === 'cutscene')) {
+      phase = 'cutscene';
+      cutT = 0;
+      held = null;
+      tone(160, 0.25, 'sawtooth');
+      return;
+    }
+    if (phase !== 'repair') return;
+
+    if (id.indexOf('kit-') === 0 && stage === 'pick') {
+      kit = id.split('-')[1];
+      history.push({ k: 'kit' });
+      tone(440, 0.12, 'triangle');
+      enter('frame');
+      return;
+    }
+    if (id.indexOf('frame-') === 0) {
+      name = id.split('-')[1];
+      held = held === name ? null : name;
+      tone(340, 0.06, 'square');
+      return;
+    }
+    if (id === 'bay' && stage === 'frame' && held && !fitted[held] && readyPart(held)) {
+      fitted[held] = true;
+      history.push({ k: 'frame', id: held });
+      held = null;
+      tone(520, 0.1, 'triangle');
+      spawnSparks(TR.x + TR.w / 2, TR.y + TR.h / 2, '#ffdd44', 10);
+      if (hasAll(FRAME, fitted)) enter('weld');
+      return;
+    }
+    if (id === 'torch') { held = held === 'torch' ? null : 'torch'; tone(360, 0.06, 'square'); return; }
+    if (id.indexOf('weld-') === 0 && held === 'torch') {
+      name = id.split('-')[1];
+      if (!welds[name]) {
+        welds[name] = true;
+        history.push({ k: 'weld', id: name });
+        tone(620, 0.1, 'sawtooth');
+        for (i = 0; i < WELDS.length; i++) {
+          if (WELDS[i].id === name) spawnSparks(TR.x + WELDS[i].x * TR.w, TR.y + WELDS[i].y * TR.h, '#ffaa22', 12);
+        }
+        if (weldCount() === WELDS.length) enter('body');
+      }
+      return;
+    }
+    if (id.indexOf('panel-') === 0) {
+      name = id.split('-')[1];
+      held = held === name ? null : name;
+      tone(340, 0.06, 'square');
+      return;
+    }
+    if (id === 'bay' && stage === 'body' && held && !panels[held]) {
+      panels[held] = true;
+      history.push({ k: 'panel', id: held });
+      held = null;
+      tone(540, 0.1, 'triangle');
+      spawnSparks(TR.x + TR.w / 2, TR.y + TR.h / 2, '#88eeff', 10);
+      if (hasAll(PANELS, panels)) enter('paint');
+      return;
+    }
+    if (id === 'can') { held = held === 'can' ? null : 'can'; tone(380, 0.06, 'square'); return; }
+    if (id === 'spray' && held === 'can' && !painted) {
+      painted = true;
+      history.push({ k: 'paint' });
+      tone(480, 0.18, 'sine');
+      var info = kitInfo();
+      spawnSparks(TR.x + TR.w / 2, TR.y + TR.h / 2, info ? info.body : '#ffdd44', 18);
+      enter('stickers');
+      return;
+    }
+    if (id.indexOf('sticker-') === 0 && stage === 'stickers') {
+      name = id.split('-')[1];
+      held = held === 'sticker:' + name ? null : 'sticker:' + name;
+      tone(400, 0.06, 'triangle');
+      return;
+    }
+    if (id.indexOf('spot-') === 0 && held && held.indexOf('sticker:') === 0) {
+      name = id.split('-')[1];
+      stickers[name] = held.split(':')[1];
+      history.push({ k: 'sticker', spot: name });
+      held = null;
+      tone(660, 0.1, 'triangle');
+      return;
+    }
+    if (id === 'done' && stage === 'stickers') {
+      history.push({ k: 'done' });
+      tone(580, 0.1, 'triangle');
+      enter('tires');
+      return;
+    }
+    if (id === 'tire') { held = held === 'tire' ? null : 'tire'; tone(300, 0.06, 'square'); return; }
+    if (id === 'nut') { held = held === 'nut' ? null : 'nut'; tone(380, 0.06, 'square'); return; }
+    if (id === 'wrench') { held = held === 'wrench' ? null : 'wrench'; tone(420, 0.06, 'square'); return; }
+    if (id.indexOf('axle-') === 0) {
+      i = parseInt(id.split('-')[1], 10);
+      if (held === 'tire' && !wheels[i].on) {
+        wheels[i].on = true;
+        history.push({ k: 'wheel', i: i });
+        tone(220, 0.12, 'triangle');
+        spawnSparks(TR.x + (i === 0 ? 0.168 : 0.821) * TR.w, TR.y + 0.91 * TR.h, '#dddddd', 8);
+        if (count('tires') === 2) held = null;
+      } else if (held === 'nut' && wheels[i].on) {
+        n = emptyLug(i);
+        if (n >= 0) {
+          wheels[i].lugs[n] = 1;
+          history.push({ k: 'lug', i: i, n: n });
+          tone(500, 0.07, 'triangle');
+          if (count('placed') === 6) held = null;
+        }
+      } else if (held === 'wrench' && wheels[i].on) {
+        n = looseLug(i);
+        if (n >= 0) {
+          wheels[i].lugs[n] = 2;
+          history.push({ k: 'tight', i: i, n: n });
+          tone(720, 0.09, 'square');
+          spawnSparks(TR.x + (i === 0 ? 0.168 : 0.821) * TR.w, TR.y + 0.91 * TR.h, '#ffdd44', 6);
+          if (count('tight') === 6) held = null;
+        }
+      }
+      return;
+    }
+  }
+
+  function text(str, x, y, color, size, align) {
+    ctx.font = 'bold ' + (cell * size) + 'px Courier, monospace';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#120e0a';
+    ctx.fillText(str, x * cell + 1, y * cell + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(str, x * cell, y * cell);
+  }
+  function button(b) {
+    ctx.fillStyle = b.active ? '#33240a' : (b.accent ? '#143318' : '#161410');
+    ctx.fillRect(b.x * cell, b.y * cell, b.w * cell, b.h * cell);
+    ctx.strokeStyle = b.active ? '#ffffff' : (b.accent ? '#55ee66' : '#ffb030');
+    ctx.lineWidth = Math.max(1, cell);
+    ctx.strokeRect(b.x * cell + 1, b.y * cell + 1, b.w * cell - 2, b.h * cell - 2);
+    text(b.label || '', b.x + b.w / 2, b.y + b.h / 2, b.active ? '#ffe14d' : '#fff8ec', 2, 'center');
+  }
+  function cover(img) {
+    if (!img.width) return false;
+    var sc = Math.max(canvas.width / img.width, canvas.height / img.height);
+    var dw = img.width * sc, dh = img.height * sc;
+    ctx.drawImage(img, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+    return true;
+  }
+  function rgb(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+  function shade(c, f) { return [Math.max(0, Math.min(255, c[0] * f)) | 0, Math.max(0, Math.min(255, c[1] * f)) | 0, Math.max(0, Math.min(255, c[2] * f)) | 0]; }
+  function polyAt(color, pts, ink) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = rgb(color);
+    ctx.fill();
+    if (ink) { ctx.strokeStyle = 'rgb(16,14,18)'; ctx.lineWidth = ink; ctx.stroke(); }
+  }
+  function boxAt(x, y, w, h, color, line) {
+    ctx.fillStyle = rgb(color);
+    ctx.fillRect(x, y, Math.max(1, w), Math.max(1, h));
+    if (line > 0) { ctx.strokeStyle = 'rgb(16,14,18)'; ctx.lineWidth = line; ctx.strokeRect(x, y, Math.max(1, w), Math.max(1, h)); }
+  }
+  function strokeAt(ox, oy, w, h, pts, color, line) {
+    var i, pix = [];
+    for (i = 0; i < pts.length; i++) pix.push([ox + pts[i][0] * w, oy + pts[i][1] * h]);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgb(16,14,18)'; ctx.lineWidth = line + 3;
+    ctx.beginPath(); ctx.moveTo(pix[0][0], pix[0][1]);
+    for (i = 1; i < pix.length; i++) ctx.lineTo(pix[i][0], pix[i][1]);
+    ctx.stroke();
+    ctx.strokeStyle = rgb(color); ctx.lineWidth = Math.max(2, line);
+    ctx.beginPath(); ctx.moveTo(pix[0][0], pix[0][1]);
+    for (i = 1; i < pix.length; i++) ctx.lineTo(pix[i][0], pix[i][1]);
+    ctx.stroke();
+  }
+  function hex(s) {
+    var n = parseInt(s.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function paintTruck(x, y, tw, th, rot) {
+    var info = kitInfo();
+    var body = painted && info ? hex(info.body) : [176, 170, 160];
+    var accent = painted && info ? hex(info.accent) : [216, 212, 204];
+    var light = shade(body, 1.16);
+    var line = Math.max(3, th / 58);
+    var steel = [138, 146, 156], steelD = [58, 64, 72];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, tw, th);
+    ctx.clip();
+    if (!fitted.rail) {
+      ctx.strokeStyle = 'rgba(186,194,204,0.75)';
+      ctx.lineWidth = line;
+      ctx.strokeRect(x + tw * 0.07, y + th * 0.69, tw * 0.86, th * 0.055);
+      ctx.strokeRect(x + tw * 0.05, y + th * 0.805, tw * 0.90, th * 0.07);
+    }
+    if (fitted.rail) {
+      boxAt(x + tw * 0.05, y + th * 0.805, tw * 0.90, th * 0.07, steel, line);
+      boxAt(x + tw * 0.07, y + th * 0.69, tw * 0.86, th * 0.055, steel, line);
+    }
+    if (fitted.towers) {
+      boxAt(x + tw * 0.172, y + th * 0.56, tw * 0.056, th * 0.32, steelD, line);
+      boxAt(x + tw * 0.792, y + th * 0.56, tw * 0.056, th * 0.32, steelD, line);
+    }
+    if (fitted.arms) {
+      strokeAt(x, y, tw, th, [[0.20, 0.60], [0.46, 0.66]], steel, line);
+      strokeAt(x, y, tw, th, [[0.82, 0.60], [0.56, 0.66]], steel, line);
+      strokeAt(x, y, tw, th, [[0.20, 0.78], [0.46, 0.74]], steel, line);
+      strokeAt(x, y, tw, th, [[0.82, 0.78], [0.56, 0.74]], steel, line);
+    }
+    if (fitted.cage) strokeAt(x, y, tw, th, [[0.46, 0.70], [0.58, 0.16], [0.70, 0.70]], steel, line);
+    if (fitted.bed) boxAt(x + tw * 0.06, y + th * 0.42, tw * 0.24, th * 0.28, steelD, line);
+    if (fitted.hoop) strokeAt(x, y, tw, th, [[0.78, 0.58], [0.96, 0.52], [0.98, 0.70], [0.80, 0.74]], accent, line);
+    if (panels.tail) polyAt(body, [[x + tw * 0.32, y + th * 0.50], [x + tw * 0.08, y + th * 0.42], [x + tw * 0.06, y + th * 0.74], [x + tw * 0.32, y + th * 0.74]], line);
+    if (panels.cabin) {
+      boxAt(x + tw * 0.40, y + th * 0.30, tw * 0.26, th * 0.42, body, line);
+      boxAt(x + tw * 0.44, y + th * 0.34, tw * 0.16, th * 0.10, [32, 48, 68], line);
+    }
+    if (panels.nose) polyAt(body, [[x + tw * 0.64, y + th * 0.46], [x + tw * 0.96, y + th * 0.56], [x + tw * 0.94, y + th * 0.74], [x + tw * 0.64, y + th * 0.74]], line);
+    if (panels.skirt) boxAt(x + tw * 0.22, y + th * 0.72, tw * 0.62, th * 0.045, light, line);
+    if (panels.crest) polyAt(body, [[x + tw * 0.46, y + th * 0.62], [x + tw * 0.58, y + th * 0.04], [x + tw * 0.72, y + th * 0.62]], line);
+    if (accent && (panels.cabin || panels.nose)) boxAt(x + tw * 0.34, y + th * 0.60, tw * 0.58, th * 0.045, accent, 0);
+    ctx.restore();
+    drawWheels(x, y, tw, th, rot || 0);
+  }
+
+  function drawWheels(x, y, tw, th, rot) {
+    var i, k, ax, ay, d, px, py, ang, lx, ly;
+    for (i = 0; i < 2; i++) {
+      ax = i === 0 ? 0.168 : 0.821;
+      ay = 0.91;
+      px = x + ax * tw; py = y + ay * th; d = th * 0.58;
+      if (fitted.towers) {
+        ctx.fillStyle = '#787e86';
+        ctx.beginPath(); ctx.arc(px, py, d * 0.15, 0, 6.283185); ctx.fill();
+        ctx.fillStyle = '#2a2e34';
+        ctx.beginPath(); ctx.arc(px, py, d * 0.05, 0, 6.283185); ctx.fill();
+      }
+      if (wheels[i].on) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(rot);
+        if (tireImg.width) {
+          ctx.drawImage(tireImg, -d / 2, -d / 2, d, d);
+        } else {
+          ctx.fillStyle = '#1f2228';
+          ctx.beginPath(); ctx.arc(0, 0, d * 0.48, 0, 6.283185); ctx.fill();
+          ctx.fillStyle = '#666c75';
+          ctx.beginPath(); ctx.arc(0, 0, d * 0.22, 0, 6.283185); ctx.fill();
+        }
+        // Draw 3 lug nuts
+        for (k = 0; k < 3; k++) {
+          if (wheels[i].lugs[k] === 0) continue;
+          ang = k * 2.094395;
+          lx = Math.cos(ang) * d * 0.13;
+          ly = Math.sin(ang) * d * 0.13;
+          if (lugImg.width) {
+            ctx.drawImage(lugImg, lx - d * 0.06, ly - d * 0.06, d * 0.12, d * 0.12);
+          } else {
+            ctx.fillStyle = wheels[i].lugs[k] === 2 ? '#ffe14d' : '#b8c0c8';
+            ctx.beginPath(); ctx.arc(lx, ly, d * 0.055, 0, 6.283185); ctx.fill();
+          }
+          if (wheels[i].lugs[k] === 2) {
+            ctx.strokeStyle = '#ffaa20';
+            ctx.lineWidth = Math.max(1, cell * 0.5);
+            ctx.beginPath(); ctx.arc(lx, ly, d * 0.06, 0, 6.283185); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawStickerIcon(type, cx, cy, sz) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (type === 'flames') {
+      ctx.fillStyle = '#ff5a28';
+      ctx.beginPath(); ctx.moveTo(-sz, sz * 0.5); ctx.lineTo(-sz * 0.3, -sz); ctx.lineTo(0, 0); ctx.lineTo(sz * 0.5, -sz * 0.8); ctx.lineTo(sz, sz * 0.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffe14d';
+      ctx.beginPath(); ctx.moveTo(-sz * 0.4, sz * 0.5); ctx.lineTo(0, -sz * 0.4); ctx.lineTo(sz * 0.4, sz * 0.5); ctx.closePath(); ctx.fill();
+    } else if (type === 'bolt') {
+      ctx.fillStyle = '#ffe14d';
+      ctx.beginPath(); ctx.moveTo(sz * 0.2, -sz); ctx.lineTo(-sz * 0.5, 0); ctx.lineTo(0, 0); ctx.lineTo(-sz * 0.2, sz); ctx.lineTo(sz * 0.5, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    } else if (type === 'star') {
+      ctx.fillStyle = '#fff6c2';
+      ctx.fillRect(-sz * 0.6, -sz * 0.2, sz * 1.2, sz * 0.4);
+      ctx.fillRect(-sz * 0.2, -sz * 0.6, sz * 0.4, sz * 1.2);
+    } else {
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-sz * 0.6, -sz * 0.5, sz * 1.2, sz);
+      ctx.fillStyle = '#111111'; ctx.fillRect(-sz * 0.6, -sz * 0.5, sz * 0.6, sz * 0.5); ctx.fillRect(0, 0, sz * 0.6, sz * 0.5);
+    }
+    ctx.restore();
+  }
+
+  function drawTruck(ox, oy, jump, rot) {
+    var x = (TR.x + (ox || 0)) * cell;
+    var y = (TR.y + (oy || 0) - (jump || 0)) * cell;
+    var tw = TR.w * cell, th = TR.h * cell, i, name;
+    paintTruck(x, y, tw, th, rot);
+    for (i = 0; i < WELDS.length; i++) {
+      if (!welds[WELDS[i].id]) continue;
+      ctx.fillStyle = '#ffb030';
+      ctx.fillRect(x + WELDS[i].x * tw - cell, y + WELDS[i].y * th - cell, cell * 2, cell * 2);
+    }
+    for (name in stickers) {
+      if (!stickers.hasOwnProperty(name)) continue;
+      for (i = 0; i < SPOTS.length; i++) if (SPOTS[i].id === name) {
+        drawStickerIcon(stickers[name], x + SPOTS[i].x * tw, y + SPOTS[i].y * th, cell * 3.5);
+      }
+    }
+  }
+
+  function render() {
+    var list, spots, i, slide, jump, info, pulse;
+    if (phase === 'cutscene') {
+      if (!cover(trackImg)) {
+        ctx.fillStyle = '#1d2d44'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#5c4024'; ctx.fillRect(0, 148 * cell, canvas.width, 44 * cell);
+        ctx.fillStyle = '#7c5832';
+        ctx.beginPath(); ctx.moveTo(140 * cell, 148 * cell); ctx.lineTo(175 * cell, 126 * cell); ctx.lineTo(190 * cell, 148 * cell); ctx.closePath(); ctx.fill();
+      }
+    } else if (!cover(shopImg)) {
+      ctx.fillStyle = '#221d17';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#362f26';
+      ctx.fillRect(92 * cell, 140 * cell, 158 * cell, 12 * cell);
+    }
+
+    if (phase === 'repair' && stage !== 'pick') drawTruck(0, 0, 0, 0);
+    else if (phase === 'cutscene') {
+      slide = Math.min(1, cutT / 2.4);
+      jump = truckReady() ? Math.sin(slide * 3.14159) * 34 : 0;
+      drawTruck(-35 + slide * 75, truckReady() ? 0 : slide * 12, jump, cutT * 8);
+      if (cutT > 1.5) {
+        text(truckReady() ? 'MONSTER WIN!' : 'LOOSE LUGS! CRASH!', COLS / 2, 54, truckReady() ? '#ffe14d' : '#ff6a62', 3, 'center');
+      }
+    }
+
+    list = buttons();
+    for (i = 0; i < list.length; i++) if (list[i].label) button(list[i]);
+
+    // Pulsing target zones
+    spots = truckSpots();
+    pulse = 0.55 + 0.45 * Math.sin(animT * 6);
+    for (i = 0; i < spots.length; i++) if (spots[i].mark) {
+      ctx.strokeStyle = 'rgba(255,204,64,' + pulse.toFixed(2) + ')';
+      ctx.lineWidth = Math.max(2, cell * 0.7);
+      ctx.strokeRect(spots[i].x * cell, spots[i].y * cell, spots[i].w * cell, spots[i].h * cell);
+    }
+
+    // Particles
+    for (i = 0; i < particles.length; i++) {
+      ctx.fillStyle = particles[i].col;
+      ctx.fillRect(particles[i].x * cell, particles[i].y * cell, cell * 1.5, cell * 1.5);
+    }
+
+    // Floating drag indicator
+    if (dragActive && held) {
+      ctx.fillStyle = 'rgba(255,225,77,0.85)';
+      ctx.fillRect((pointer.x - 10) * cell, (pointer.y - 6) * cell, 20 * cell, 12 * cell);
+      text(held.replace('sticker:', '').toUpperCase(), pointer.x, pointer.y, '#140c22', 1.6, 'center');
+    }
+
+    info = kitInfo();
+    if (info && phase === 'repair') text(info.name, 148, 28, info.body, 2);
+    if (stage === 'tires' && phase === 'repair') {
+      text(count('tires') + '/2 TIRES  ' + count('tight') + '/6 TIGHT', 148, 158, '#ffcc40', 2);
+    }
+    if (hint) text(hint, 168, 178, '#fff6c2', 1.8, 'center');
+  }
+
+  function goMenu(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    window.location.href = 'index.html';
+  }
+  document.getElementById('back').addEventListener('touchstart', goMenu, false);
+  document.getElementById('back').addEventListener('mousedown', goMenu, false);
+
+  function startPress(p) {
+    unlockAudio();
+    pointer = p;
+    dragStart = p;
+    dragMoved = false;
+    var list = buttons(), spots = truckSpots(), i;
+    for (i = 0; i < list.length; i++) {
+      if (hit(list[i], p)) {
+        tap(list[i].id);
+        dragActive = !!held;
+        return;
+      }
+    }
+    for (i = 0; i < spots.length; i++) {
+      if (hit(spots[i], p)) {
+        tap(spots[i].id);
+        return;
+      }
+    }
+  }
+
+  function movePress(p) {
+    pointer = p;
+    if (Math.abs(p.x - dragStart.x) > 4 || Math.abs(p.y - dragStart.y) > 4) {
+      dragMoved = true;
+    }
+    // Allow dragging torch across welds smoothly!
+    if (dragActive && stage === 'weld' && held === 'torch') {
+      var spots = truckSpots();
+      for (var i = 0; i < spots.length; i++) {
+        if (hit(spots[i], p)) tap(spots[i].id);
+      }
+    }
+  }
+
+  function endPress(p) {
+    if (dragActive && dragMoved && held) {
+      var spots = truckSpots();
+      for (var i = 0; i < spots.length; i++) {
+        if (hit(spots[i], p)) {
+          tap(spots[i].id);
+          break;
+        }
+      }
+    }
+    dragActive = false;
+    dragMoved = false;
+  }
+
+  document.addEventListener('touchstart', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    e.preventDefault();
+    if (e.changedTouches && e.changedTouches[0]) {
+      startPress(local(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+    }
+  }, false);
+  document.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    if (e.changedTouches && e.changedTouches[0]) {
+      movePress(local(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+    }
+  }, false);
+  document.addEventListener('touchend', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    e.preventDefault();
+    if (e.changedTouches && e.changedTouches[0]) {
+      endPress(local(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+    }
+  }, false);
+
+  document.addEventListener('mousedown', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    startPress(local(e.clientX, e.clientY));
+  }, false);
+  document.addEventListener('mousemove', function (e) {
+    if (dragActive) movePress(local(e.clientX, e.clientY));
+  }, false);
+  document.addEventListener('mouseup', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    endPress(local(e.clientX, e.clientY));
+  }, false);
+
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, false);
+  window.addEventListener('resize', layout, false);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 300); }, false);
+
+  resetAll();
+  layout();
+  var last = 0;
+  function frame(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    animT += dt;
+    if (phase === 'cutscene') cutT += dt;
+    if (flash > 0) flash -= dt;
+    for (var i = particles.length - 1; i >= 0; i--) {
+      particles[i].x += particles[i].vx;
+      particles[i].y += particles[i].vy;
+      particles[i].vy += 0.08;
+      particles[i].life--;
+      if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+    setHint();
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

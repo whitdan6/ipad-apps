@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+Connect Four
+Copyright (c) 2022 Bryan Braun
+MIT License. https://github.com/bryanbraun/connect-four
+Arrow functions, spread, and object-shorthand were rewritten as ES5.
+Nunito (Google Fonts) is replaced with Helvetica. Tap a column to drop a disc.
+Player names are not editable, so the iPad keyboard stays closed.
+-->
+
+  <meta charset="UTF-8">
+  <title>Two-player Connect Four</title>
+  <meta name="description" content="Play two-player Connect Four online. To win, be the first to form a horizontal, vertical, or diagonal line with four of your discs.">
+
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+body {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  padding: 0.1px; /* prevent margin overflow */
+  margin: 0;
+}
+
+.title {
+  font-size: 2rem;
+}
+@media (max-width: 460px) {
+  .title {
+    font-size: 1.66rem;
+  }
+}
+
+.wrapper {
+  margin: 36px auto 0;
+  width: 460px;
+}
+@media (max-width: 460px) {
+  .wrapper {
+    margin: 20px auto 0;
+    width: 240px;
+  }
+}
+
+.keyboard-friendly {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 12px;
+  background: rgba(255,255,255,0.75);
+}
+
+.keyboard-friendly-img {
+  width: 70px;
+  display: block;
+}
+
+.board button {
+  display: block;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 0;
+  margin: 1px;
+  background: #bbb;
+}
+.board button:hover {
+  filter: brightness(75%);
+}
+/* no focus rings by default... focus borders get added via js */
+.board button:focus {
+  outline: 0;
+}
+.board button::-moz-focus-inner {
+  border: 0;
+}
+.board button.red {
+  background: #ad0505;
+  background: linear-gradient(to bottom, #ff1616 0%,#ad0505 100%);
+}
+.board button.black {
+  background: #000;
+  background: linear-gradient(to bottom, #333 0%,#000000 100%);
+}
+@media (max-width: 460px) {
+  .board button {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.play-again {
+  height: 0px;
+  overflow: hidden;
+}
+.play-again.show {
+  height: 40px;
+  transition: 0.75s;
+}
+
+.play-again-btn {
+  display: inline-block;
+  margin-bottom: 2em;
+  height: 40px;
+  line-height: 40px;
+  width: 50%;
+  background: mediumseagreen;
+  color: white;
+  text-decoration: none;
+  opacity: 0.9;
+}
+.play-again-btn:hover,
+.play-again-btn:focus {
+  background: #359660;
+}
+.play-again:hover {
+  opacity: 1;
+}
+
+.top-text {
+  margin-bottom: 2rem;
+  font-size: 1rem;
+}
+@media (max-width: 460px) {
+  .top-text {
+    font-size: 0.66rem;
+  }
+}
+
+.primary {
+  color: black;
+  margin: 0 0 0.75rem;
+  font-weight: normal;
+}
+.primary .red,
+.primary .black {
+  position: relative;
+}
+.primary .red::after,
+.primary .black::after {
+  display: block;
+  width: 16px;
+  height: 16px;
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 8px;
+  border-radius: 50%;
+}
+.primary [contenteditable="true"] {
+  border-bottom: 1px solid black;
+  padding: 0 1.25em 0 0.25em;
+}
+.primary [contenteditable="true"].red::after {
+  background: linear-gradient(to bottom, #ff1616 0%,#ad0505 100%);
+}
+.primary [contenteditable="true"].black::after {
+  background: linear-gradient(to bottom, #333 0%,#000000 100%);
+}
+
+.secondary {
+  color: #bbb;
+  margin: 0;
+  font-weight: normal;
+}
+.secondary [contenteditable="true"] {
+  border-bottom: 1px solid #bbb;
+  padding: 0 1.25em 0 0.25em;
+}
+
+.code {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  -webkit-transform: translateX(-50%);
+  transform: translateX(-50%);
+
+  font-size: 12px;
+  color: #bbb;
+  padding: 4px 8px;
+  background: rgba(255,255,255,0.75);
+}
+
+.center {
+  text-align: center;
+}
+
+
+  #back {
+    position: absolute; top: 8px; left: 8px; z-index: 30;
+    font: bold 20px Courier, monospace; color: #ffe14d;
+    background: #140c22; border: 3px solid #ffe14d; padding: 8px 12px;
+    text-decoration: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+
+#back { color: #173; background: #fff; border-color: #173; }
+.wrapper { width: 100%; max-width: 640px; margin-top: 64px; position: relative; }
+.board { margin: 0 auto; }
+html, body { overflow: hidden; }
+.code {
+  position: static;
+  left: auto;
+  bottom: auto;
+  -webkit-transform: none;
+  transform: none;
+  margin: 10px 0 0;
+  text-align: center;
+}
+.board button { width: 72px; height: 72px; }
+@media (max-width: 560px) {
+  .board button { width: 44px; height: 44px; }
+}
+.primary .red::after { background: #e10600; }
+.primary .black::after { background: #222; }
+
+</style>
+  <style id="a11y-styles"></style>
+</head>
+<body>
+<a id="back" href="index.html">GAMES</a>
+  <section class="wrapper">
+    <div class="center">
+      <h1 class="title">Connect Four</h1>
+      <div id="top-text" class="top-text">
+        <h2 class="primary">
+          <span id="prefix">Current player is: </span>
+          <span id="current-player" class="black">Player 1</span>
+        </h2>
+        <h3 class="secondary">
+          <span>Next up is: </span>
+          <span id="other-player">Player 2</span>
+        </h3>
+      </h2>
+      <div id="play-again" class="play-again">
+        <a href="#" class="play-again-btn" id="play-again-btn">Play Again</a>
+      </div>
+    </div>
+    <table id="board" class="board">
+      <tbody>
+        <tr>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+        </tr>
+        <tr>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+        </tr>
+        <tr>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+        </tr>
+        <tr>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+        </tr>
+        <tr>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+        </tr>
+        <tr>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+          <td><button type="button"></button></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="code">Bryan Braun. MIT License. Tap a column.</p>
+  </section>
+
+  <script>
+// Create variables for use in our game.
+var Game = {};
+
+// Global game config
+Game.config = {
+  startingPlayer: "black", // Choose 'black' or 'red'.
+  takenMsg: "This position is already taken. Please make another choice.",
+  drawMsg: "This game is a draw.",
+  winMsg: "The winner is: ",
+  countToWin: 4,
+
+  // note: board dimensions are zero-indexed
+  boardLength: 6,
+  boardHeight: 5,
+};
+
+// Global Game State
+Game.board = [[0,0,0,0,0,0,0],
+              [0,0,0,0,0,0,0],
+              [0,0,0,0,0,0,0],
+              [0,0,0,0,0,0,0],
+              [0,0,0,0,0,0,0],
+              [0,0,0,0,0,0,0]];
+
+Game.currentPlayer = Game.config.startingPlayer;
+
+// General-purpose actions in the game.
+
+Game.do = (function() {
+  /**
+   * A function for adding a disc to our Connect Four board state.
+   *
+   * @param number x_pos The x-position of the location chosen.
+   * @param number y_pos The y-position of the location chosen.
+   */
+  function addDiscToBoard(x_pos, y_pos) {
+    Game.board[y_pos][x_pos] = Game.currentPlayer;
+  }
+
+  /**
+   * Print the contents of our Game.board state to the html page.
+   */
+  function printBoard() {
+    var row, cell;
+    for (var y = 0; y <= Game.config.boardHeight; y++) {
+      for (var x = 0; x <= Game.config.boardLength; x++) {
+        if (Game.check.isPositionTaken(x, y)) {
+          row = document.querySelector('tr:nth-child(' + (1 + y) + ')');
+          cell = row.querySelector('td:nth-child(' + (1 + x) + ')');
+          cell.firstElementChild.classList.add(Game.board[y][x]);
+        }
+      }
+    }
+  }
+
+  /**
+   * A function for changing players both in state and on the screen.
+   */
+  function changePlayer() {
+    var currentPlayerNameEl = document.querySelector('#current-player');
+    var otherPlayerNameEl = document.querySelector('#other-player');
+
+    // Switch players
+    var otherPlayer = Game.currentPlayer
+    var otherPlayerName = currentPlayerNameEl.textContent;
+    var currentPlayerName = otherPlayerNameEl.textContent;
+    Game.currentPlayer = (Game.currentPlayer === 'black') ? 'red' : 'black';
+
+
+    // Update the players in the UI.
+    currentPlayerNameEl.classList.remove(otherPlayer);
+    currentPlayerNameEl.classList.add(Game.currentPlayer);
+    currentPlayerNameEl.textContent = currentPlayerName;
+
+    otherPlayerNameEl.classList.remove(Game.currentPlayer);
+    otherPlayerNameEl.classList.add(otherPlayer);
+    otherPlayerNameEl.textContent = otherPlayerName;
+
+  }
+
+  /**
+   * If there are empty positions below the one chosen, return the new y-position
+   * we should drop the piece to.
+   *
+   * @param number x_pos The x-position of the location chosen.
+   * @param number y_pos The y-position of the location chosen.
+   * @return number - The y-position the disc should fall into.
+   */
+  function dropToBottom(x_pos, y_pos) {
+    // Start at the bottom of the column, and step up, checking to make sure
+    // each position has been filled. If one hasn't, return the empty position.
+    for (var y = Game.config.boardHeight; y > y_pos; y--) {
+      if (!Game.check.isPositionTaken(x_pos, y)) {
+        return y;
+      }
+    }
+    return y_pos;
+  }
+
+  /**
+   * Handle edge-cases in name changes
+   * @param event
+   */
+  function handleNameChange(event) {
+    // Prevent the default "newline" behavior when hitting "Enter"
+    if (event.keyCode === 13) {
+      event.preventDefault();
+      document.body.focus();
+    }
+  }
+
+  return {
+    addDiscToBoard: addDiscToBoard,
+    printBoard: printBoard,
+    changePlayer: changePlayer,
+    dropToBottom: dropToBottom,
+    handleNameChange: handleNameChange
+  };
+})();
+
+
+
+// General-purpose status checks for the game.
+
+Game.check = (function() {
+  /**
+   * Test to ensure the chosen location isn't taken.
+   *
+   * @param number x_pos The x-position of the location chosen.
+   * @param number y_pos The y-position of the location chosen.
+   * @return bool returns true or false for the question "Is this spot taken?".
+   */
+  function isPositionTaken(x_pos, y_pos) {
+    return Game.board[y_pos][x_pos] !== 0;
+  }
+
+  /**
+   * Determine if the game is a draw (all peices on the board are filled).
+   *
+   * @return bool Returns true or false for the question "Is this a draw?".
+   */
+  function isGameADraw() {
+    for (var y = 0; y <= Game.config.boardHeight; y++) {
+      for (var x = 0; x <= Game.config.boardLength; x++) {
+        if (!isPositionTaken(x, y)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Test to see if somebody got four consecutive horizontal pieces.
+   *
+   * @return bool Returns true if a win was found, and otherwise false.
+   */
+  function isHorizontalWin() {
+    var currentValue = null,
+        previousValue = 0,
+        tally = 0;
+
+    // Scan each row in series, tallying the length of each series. If a series
+    // ever reaches four, return true for a win.
+    for (var y = 0; y <= Game.config.boardHeight; y++) {
+      for (var x = 0; x <= Game.config.boardLength; x++) {
+        currentValue = Game.board[y][x];
+        if (currentValue === previousValue && currentValue !== 0) {
+          tally += 1;
+        } else {
+          // Reset the tally if you find a gap.
+          tally = 0;
+        }
+        if (tally === Game.config.countToWin - 1) {
+          return true;
+        }
+        previousValue = currentValue;
+      }
+
+      // After each row, reset the tally and previous value.
+      tally = 0;
+      previousValue = 0;
+    }
+
+    // No horizontal win was found.
+    return false;
+  }
+
+  /**
+   * Test to see if somebody got four consecutive vertical pieces.
+   *
+   * @return bool Returns true if a win was found, and otherwise false.
+   */
+  function isVerticalWin() {
+    var currentValue = null,
+        previousValue = 0,
+        tally = 0;
+
+    // Scan each column in series, tallying the length of each series. If a
+    // series ever reaches four, return true for a win.
+    for (var x = 0; x <= Game.config.boardLength; x++) {
+      for (var y = 0; y <= Game.config.boardHeight; y++) {
+        currentValue = Game.board[y][x];
+        if (currentValue === previousValue && currentValue !== 0) {
+          tally += 1;
+        } else {
+          // Reset the tally if you find a gap.
+          tally = 0;
+        }
+        if (tally === Game.config.countToWin - 1) {
+          return true;
+        }
+        previousValue = currentValue;
+      }
+
+      // After each column, reset the tally and previous value.
+      tally = 0;
+      previousValue = 0;
+    }
+
+    // No vertical win was found.
+    return false;
+  }
+
+  /**
+   * Test to see if somebody got four consecutive diagonel pieces.
+   *
+   * @return bool Returns true if a win was found, and otherwise false.
+   */
+  function isDiagonalWin() {
+    var x = null,
+        y = null,
+        xtemp = null,
+        ytemp = null,
+        currentValue = null,
+        previousValue = 0,
+        tally = 0;
+
+    // Test for down-right diagonals across the top.
+    for (x = 0; x <= Game.config.boardLength; x++) {
+      xtemp = x;
+      ytemp = 0;
+
+      while (xtemp <= Game.config.boardLength && ytemp <= Game.config.boardHeight) {
+        currentValue = Game.board[ytemp][xtemp];
+        if (currentValue === previousValue && currentValue !== 0) {
+          tally += 1;
+        } else {
+          // Reset the tally if you find a gap.
+          tally = 0;
+        }
+        if (tally === Game.config.countToWin - 1) {
+          return true;
+        }
+        previousValue = currentValue;
+
+        // Shift down-right one diagonal index.
+        xtemp++;
+        ytemp++;
+      }
+      // Reset the tally and previous value when changing diagonals.
+      tally = 0;
+      previousValue = 0;
+    }
+
+    // Test for down-left diagonals across the top.
+    for (x = 0; x <= Game.config.boardLength; x++) {
+      xtemp = x;
+      ytemp = 0;
+
+      while (0 <= xtemp && ytemp <= Game.config.boardHeight) {
+        currentValue = Game.board[ytemp][xtemp];
+        if (currentValue === previousValue && currentValue !== 0) {
+          tally += 1;
+        } else {
+          // Reset the tally if you find a gap.
+          tally = 0;
+        }
+        if (tally === Game.config.countToWin - 1) {
+          return true;
+        }
+        previousValue = currentValue;
+
+        // Shift down-left one diagonal index.
+        xtemp--;
+        ytemp++;
+      }
+      // Reset the tally and previous value when changing diagonals.
+      tally = 0;
+      previousValue = 0;
+    }
+
+    // Test for down-right diagonals down the left side.
+    for (y = 0; y <= Game.config.boardHeight; y++) {
+      xtemp = 0;
+      ytemp = y;
+
+      while (xtemp <= Game.config.boardLength && ytemp <= Game.config.boardHeight) {
+        currentValue = Game.board[ytemp][xtemp];
+        if (currentValue === previousValue && currentValue !== 0) {
+          tally += 1;
+        } else {
+          // Reset the tally if you find a gap.
+          tally = 0;
+        }
+        if (tally === Game.config.countToWin - 1) {
+          return true;
+        }
+        previousValue = currentValue;
+
+        // Shift down-right one diagonal index.
+        xtemp++;
+        ytemp++;
+      }
+      // Reset the tally and previous value when changing diagonals.
+      tally = 0;
+      previousValue = 0;
+    }
+
+    // Test for down-left diagonals down the right side.
+    for (y = 0; y <= Game.config.boardHeight; y++) {
+      xtemp = Game.config.boardLength;
+      ytemp = y;
+
+      while (0 <= xtemp && ytemp <= Game.config.boardHeight) {
+        currentValue = Game.board[ytemp][xtemp];
+        if (currentValue === previousValue && currentValue !== 0) {
+          tally += 1;
+        } else {
+          // Reset the tally if you find a gap.
+          tally = 0;
+        }
+        if (tally === Game.config.countToWin - 1) {
+          return true;
+        }
+        previousValue = currentValue;
+
+        // Shift down-left one diagonal index.
+        xtemp--;
+        ytemp++;
+      }
+      // Reset the tally and previous value when changing diagonals.
+      tally = 0;
+      previousValue = 0;
+    }
+
+    // No diagonal wins found. Return false.
+    return false;
+  }
+
+ return {
+   isPositionTaken: isPositionTaken,
+   isGameADraw: isGameADraw,
+   isHorizontalWin: isHorizontalWin,
+   isVerticalWin: isVerticalWin,
+   isDiagonalWin: isDiagonalWin
+ }
+
+})();
+
+
+function gamesNodeList(list) {
+  var out = [];
+  var i;
+  for (i = 0; i < list.length; i++) out.push(list[i]);
+  return out;
+}
+
+(function () {
+  var prefixEl = document.querySelector('#prefix');
+  var primaryTextEl = document.querySelector('.primary');
+  var secondaryTextEl = document.querySelector('.secondary');
+  var currentPlayerNameEl = document.querySelector('#current-player');
+  var otherPlayerNameEl = document.querySelector('#other-player');
+  var playAgainEl = document.querySelector('#play-again');
+  var playAgainBtnEl = document.querySelector('#play-again-btn');
+  var gameBoardEl = document.querySelector('#board');
+  var lastPlace = 0;
+
+  function replay(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    window.location.reload();
+  }
+  playAgainBtnEl.addEventListener('click', replay, false);
+  playAgainBtnEl.addEventListener('touchend', replay, false);
+  playAgainBtnEl.addEventListener('touchstart', function (e) { e.preventDefault(); }, false);
+  gameBoardEl.addEventListener('click', placeGamePiece, false);
+  gameBoardEl.addEventListener('touchend', placeGamePiece, false);
+  gameBoardEl.addEventListener('touchstart', function (e) { e.preventDefault(); }, false);
+  gameBoardEl.addEventListener('mousedown', function (e) { e.preventDefault(); }, false);
+  currentPlayerNameEl.addEventListener("keydown", Game.do.handleNameChange, false);
+  otherPlayerNameEl.addEventListener("keydown", Game.do.handleNameChange, false);
+
+  function placeGamePiece(e) {
+    if (!e || !e.target || e.target.tagName !== 'BUTTON') return;
+    var now = Date.now();
+    if (now - lastPlace < 450) return;
+    if (e.preventDefault) e.preventDefault();
+
+    var targetCell = e.target.parentNode;
+    var targetRow = targetCell.parentNode;
+    var targetRowCells = gamesNodeList(targetRow.children);
+    var gameBoardRowsEls = gamesNodeList(document.querySelectorAll('#board tr'));
+    var y_pos = gameBoardRowsEls.indexOf(targetRow);
+    var x_pos = targetRowCells.indexOf(targetCell);
+    y_pos = Game.do.dropToBottom(x_pos, y_pos);
+
+    if (Game.check.isPositionTaken(x_pos, y_pos)) {
+      return;
+    }
+    lastPlace = now;
+
+    Game.do.addDiscToBoard(x_pos, y_pos);
+    Game.do.printBoard();
+
+    if (Game.check.isVerticalWin() || Game.check.isHorizontalWin() || Game.check.isDiagonalWin()) {
+      gameBoardEl.removeEventListener('click', placeGamePiece, false);
+      gameBoardEl.removeEventListener('touchend', placeGamePiece, false);
+      prefixEl.textContent = Game.config.winMsg;
+      secondaryTextEl.parentNode.removeChild(secondaryTextEl);
+      playAgainEl.classList.add('show');
+      return;
+    } else if (Game.check.isGameADraw()) {
+      gameBoardEl.removeEventListener('click', placeGamePiece, false);
+      gameBoardEl.removeEventListener('touchend', placeGamePiece, false);
+      primaryTextEl.textContent = Game.config.drawMsg;
+      secondaryTextEl.parentNode.removeChild(secondaryTextEl);
+      playAgainEl.classList.add('show');
+      return;
+    }
+
+    Game.do.changePlayer();
+  }
+})();
+
+
+(function () {
+  var styleEl = document.querySelector('#a11y-styles');
+  document.addEventListener('mousedown', function () { styleEl.innerHTML = ''; }, false);
+  document.addEventListener('keydown', function () {
+    styleEl.innerHTML = '.board button:focus{border:5px solid #999}';
+  }, false);
+
+  document.onkeydown = function (e) {
+    e = e || window.event;
+    var arrowKeyCodes = [37, 38, 39, 40];
+    var isKeypressArrowKey = (arrowKeyCodes.indexOf(e.keyCode) >= 0);
+    var isBoardButtonActive = (document.activeElement.tagName == 'BUTTON');
+    if (!isKeypressArrowKey) return;
+    if (!isBoardButtonActive) {
+      document.querySelector('#board button').focus();
+    } else {
+      var activeCell = document.activeElement.parentNode;
+      var activeRow = activeCell.parentNode;
+      var activeRowCells = gamesNodeList(activeRow.children);
+      var activeCellIndex = activeRowCells.indexOf(activeCell);
+      if (e.keyCode === 38) {
+        var rowBefore = activeRow.previousElementSibling;
+        if (rowBefore) rowBefore.children[activeCellIndex].firstElementChild.focus();
+      } else if (e.keyCode === 40) {
+        var rowAfter = activeRow.nextElementSibling;
+        if (rowAfter) rowAfter.children[activeCellIndex].firstElementChild.focus();
+      } else if (e.keyCode === 37) {
+        var cellBefore = activeCell.previousElementSibling;
+        if (cellBefore) cellBefore.firstElementChild.focus();
+      } else if (e.keyCode === 39) {
+        var cellAfter = activeCell.nextElementSibling;
+        if (cellAfter) cellAfter.firstElementChild.focus();
+      }
+    }
+  };
+})();
+
+function fitToScreen() {
+  var box = document.querySelector(".wrapper");
+  if (!box) return;
+  box.style.zoom = "1";
+  var availH = window.innerHeight - box.offsetTop - 8;
+  var availW = window.innerWidth - 8;
+  var scale = 1;
+  if (box.offsetHeight > 0 && box.offsetHeight > availH) scale = availH / box.offsetHeight;
+  if (box.offsetWidth > 0 && box.offsetWidth > availW && availW / box.offsetWidth < scale) {
+    scale = availW / box.offsetWidth;
+  }
+  if (scale < 0.98) box.style.zoom = String(scale);
+}
+window.addEventListener("resize", fitToScreen, false);
+window.addEventListener("orientationchange", fitToScreen, false);
+fitToScreen();
+
+</script>
+</body>
+</html>

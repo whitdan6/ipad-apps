@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Trex Catch</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #041020;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var SEABED = 84;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '0': [0x7,0x5,0x5,0x5,0x7],
+    '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7], '3': [0x7,0x1,0x7,0x1,0x7],
+    '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7], '6': [0x7,0x4,0x7,0x5,0x7],
+    '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7], '9': [0x7,0x5,0x7,0x1,0x7],
+    '!': [0x2,0x2,0x2,0x0,0x2], ':': [0x0,0x2,0x0,0x2,0x0], '-': [0x0,0x0,0x7,0x0,0x0],
+    ' ': [0x0,0x0,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align, pxScale) {
+    txt = String(txt).toUpperCase();
+    var s = pxScale || 1;
+    var w = (txt.length * 4 - 1) * s;
+    var sx = align === 'center' ? Math.round(x - w / 2) : (align === 'right' ? x - w : x);
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) {
+            ctx.fillRect(sx + (i * 4 + c) * s, y + r * s, s, s);
+          }
+        }
+      }
+    }
+  }
+
+  var TREX = [
+    '......TTTTTT....',
+    '.....TTTTTTTT...',
+    '.....TTTWBTTT...',
+    '.....TTTTTTTT...',
+    '.....TTTT.......',
+    '..FF.TTTTTTT....',
+    '.FFFTTTTTTTT....',
+    'TTTTTTTTTTT.TT..',
+    '.TTTTTTTTTT.....',
+    '..TTTTTTTT......',
+    '...TTT..TTT.....',
+    '...TT....TT.....',
+    '..LLL....LLL....'
+  ];
+  var GREEN_PAL = {
+    'T': '#33cc55',
+    'F': '#88ff77',
+    'L': '#1d7a33',
+    'W': '#ffffff',
+    'B': '#112211'
+  };
+  var BUDDY_PAL = {
+    'T': '#22aa55',
+    'F': '#aaff66',
+    'L': '#156633',
+    'W': '#ffffff',
+    'B': '#112211'
+  };
+  var RED_PAL = {
+    'T': '#dd3333',
+    'F': '#ff8855',
+    'L': '#881818',
+    'W': '#ffffff',
+    'B': '#220808'
+  };
+
+  function drawSprite(spr, pal, x, y, flipX) {
+    var h = spr.length;
+    var w = spr[0].length;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    for (var r = 0; r < h; r++) {
+      var row = spr[r];
+      for (var c = 0; c < w; c++) {
+        var ch = row.charAt(flipX ? (w - 1 - c) : c);
+        if (ch !== '.' && pal[ch]) {
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(rx + c, ry + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function playTone(freq, dur, type) {
+    try {
+      if (!audioCtx) return;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var NUMBERS = '123456789';
+  var letterIdx = 0;
+  var numberIdx = 0;
+  var useLettersNext = true;
+
+  var score = 0;
+  try { score = parseInt(localStorage.getItem('trexCatchScore') || '0', 10) || 0; } catch (e) { score = 0; }
+
+  var t = 0;
+  var phase = 'swim'; // 'swim', 'puzzle', 'won'
+  var invuln = 0;
+  var netPulse = 0;
+  var player = { x: 20, y: 44, tx: 20, ty: 44, flip: false };
+  var buddy = { x: 24, y: 62, vx: 0.35, vy: 0.22, flip: false };
+  var bads = [];
+  var nets = [];
+  var particles = [];
+  var bubbles = [];
+  var seaweeds = [
+    { x: 8, h: 16 }, { x: 22, h: 12 }, { x: 42, h: 18 },
+    { x: 66, h: 11 }, { x: 92, h: 15 }, { x: 114, h: 19 }
+  ];
+
+  for (var b = 0; b < 14; b++) {
+    bubbles.push({ x: Math.random() * COLS, y: Math.random() * SEABED, sp: 0.12 + Math.random() * 0.22 });
+  }
+
+  // Escape puzzle state
+  var puzzle = {
+    mode: 'LETTER', // 'LETTER' or 'NUMBER'
+    target: 'A',
+    choices: [],
+    showHelp: false
+  };
+
+  function resetGame() {
+    phase = 'swim';
+    invuln = 45;
+    netPulse = 0;
+    player.x = 20; player.y = 44; player.tx = 20; player.ty = 44; player.flip = false;
+    buddy.x = 24; buddy.y = 64; buddy.vx = 0.35; buddy.vy = 0.22;
+    bads = [
+      { x: 88, y: 28, vx: -0.32, vy: 0.2, flip: true, caught: false, chase: 0 },
+      { x: 96, y: 60, vx: -0.28, vy: -0.24, flip: true, caught: false, chase: 60 }
+    ];
+    nets = [];
+    particles = [];
+  }
+  resetGame();
+
+  function spawnParticles(x, y, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var s = 0.4 + Math.random() * 1.4;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, col: col, life: 20 + Math.floor(Math.random() * 16) });
+    }
+  }
+
+  function startEscapePuzzle() {
+    phase = 'puzzle';
+    puzzle.showHelp = false;
+    var pool = useLettersNext ? LETTERS : NUMBERS;
+    var idx = useLettersNext ? letterIdx : numberIdx;
+    puzzle.mode = useLettersNext ? 'LETTER' : 'NUMBER';
+    puzzle.target = pool.charAt(idx % pool.length);
+
+    if (useLettersNext) letterIdx = (letterIdx + 1) % LETTERS.length;
+    else numberIdx = (numberIdx + 1) % NUMBERS.length;
+    useLettersNext = !useLettersNext;
+
+    // Build 3 distinct choices including target
+    var arr = [puzzle.target];
+    while (arr.length < 3) {
+      var pick = pool.charAt(Math.floor(Math.random() * pool.length));
+      if (arr.indexOf(pick) === -1) arr.push(pick);
+    }
+    // Shuffle
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    var cols = ['#ff6699', '#ffdd44', '#44eeff'];
+    puzzle.choices = [];
+    for (var k = 0; k < 3; k++) {
+      puzzle.choices.push({
+        ch: arr[k],
+        x: 28 + k * 36,
+        y: 62,
+        col: cols[k],
+        glow: 0
+      });
+    }
+    playTone(240, 0.2, 'sawtooth');
+  }
+
+  function throwNet(tx, ty) {
+    if (netPulse > 0) return;
+    netPulse = 14;
+    var sx = player.x + 8;
+    var sy = player.y + 6;
+    var dx = tx - sx;
+    var dy = ty - sy;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    nets.push({ x: sx, y: sy, vx: (dx / len) * 2.4, vy: (dy / len) * 2.4, life: 40 });
+    playTone(460, 0.1, 'triangle');
+  }
+
+  function caughtCount() {
+    var n = 0;
+    for (var i = 0; i < bads.length; i++) if (bads[i].caught) n++;
+    return n;
+  }
+
+  function catchBad(bad) {
+    if (bad.caught) return;
+    bad.caught = true;
+    score++;
+    try { localStorage.setItem('trexCatchScore', String(score)); } catch (e) {}
+    spawnParticles(bad.x + 8, bad.y + 6, '#55ff88', 16);
+    playTone(620, 0.22, 'triangle');
+    if (caughtCount() === bads.length) {
+      phase = 'won';
+      playTone(784, 0.35, 'sine');
+    }
+  }
+
+  function handlePointer(px, py, isDown) {
+    unlockAudio();
+    if (isDown && px >= 2 && px <= 31 && py >= 2 && py <= 12) {
+      window.location.href = 'index.html';
+      return;
+    }
+
+    if (phase === 'won' && isDown) {
+      if (px >= 34 && px <= 94 && py >= 64 && py <= 80) {
+        resetGame();
+      }
+      return;
+    }
+
+    if (phase === 'puzzle' && isDown) {
+      for (var i = 0; i < puzzle.choices.length; i++) {
+        var c = puzzle.choices[i];
+        var dx = px - c.x;
+        var dy = py - c.y;
+        if (dx * dx + dy * dy <= 196) {
+          if (c.ch === puzzle.target) {
+            spawnParticles(c.x, c.y, '#55ff88', 14);
+            playTone(660, 0.25, 'sine');
+            phase = 'swim';
+            invuln = 80;
+            player.x = 20; player.y = 44; player.tx = 20; player.ty = 44;
+          } else {
+            puzzle.showHelp = true;
+            c.glow = 12;
+            playTone(280, 0.1, 'sine');
+          }
+          return;
+        }
+      }
+      return;
+    }
+
+    if (phase === 'swim') {
+      if (isDown && px >= 3 && px <= 34 && py >= 70 && py <= 83) {
+        // Throw net at nearest uncaught red T-Rex
+        var best = null, bestD = 99999;
+        for (var i = 0; i < bads.length; i++) {
+          if (bads[i].caught) continue;
+          var d = Math.abs(bads[i].x - player.x) + Math.abs(bads[i].y - player.y);
+          if (d < bestD) { bestD = d; best = bads[i]; }
+        }
+        if (best) {
+          player.flip = best.x < player.x;
+          throwNet(best.x + 8, best.y + 6);
+        }
+        return;
+      }
+
+      if (isDown) {
+        for (var i = 0; i < bads.length; i++) {
+          var bd = bads[i];
+          if (!bd.caught && px >= bd.x - 8 && px <= bd.x + 24 && py >= bd.y - 8 && py <= bd.y + 20) {
+            player.flip = bd.x < player.x;
+            throwNet(bd.x + 8, bd.y + 6);
+            return;
+          }
+        }
+      }
+
+      player.tx = Math.max(4, Math.min(COLS - 20, px - 8));
+      player.ty = Math.max(14, Math.min(SEABED - 14, py - 6));
+      player.flip = player.tx < player.x - 1;
+    }
+  }
+
+  function getPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var cx = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    var cy = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return { x: (cx - rect.left) / scale, y: (cy - rect.top) / scale };
+  }
+
+  var dragging = false;
+  canvas.addEventListener('touchstart', function (e) { e.preventDefault(); dragging = true; var p = getPos(e); handlePointer(p.x, p.y, true); }, false);
+  canvas.addEventListener('touchmove', function (e) { e.preventDefault(); if (dragging) { var p = getPos(e); handlePointer(p.x, p.y, false); } }, false);
+  canvas.addEventListener('touchend', function (e) { e.preventDefault(); dragging = false; }, false);
+  canvas.addEventListener('mousedown', function (e) { dragging = true; var p = getPos(e); handlePointer(p.x, p.y, true); }, false);
+  canvas.addEventListener('mousemove', function (e) { if (dragging) { var p = getPos(e); handlePointer(p.x, p.y, false); } }, false);
+  canvas.addEventListener('mouseup', function () { dragging = false; }, false);
+
+  function update() {
+    t += 0.05;
+    if (invuln > 0) invuln--;
+    if (netPulse > 0) netPulse--;
+
+    for (var i = 0; i < bubbles.length; i++) {
+      bubbles[i].y -= bubbles[i].sp;
+      if (bubbles[i].y < 10) { bubbles[i].y = SEABED - 2; bubbles[i].x = Math.random() * COLS; }
+    }
+
+    if (phase === 'swim') {
+      player.x += (player.tx - player.x) * 0.14;
+      player.y += (player.ty - player.y) * 0.14;
+
+      // CPU Green Buddy chases nearest uncaught Red T-Rex
+      var targetBad = null, bestDist = 99999;
+      for (var i = 0; i < bads.length; i++) {
+        if (bads[i].caught) continue;
+        var dd = Math.abs(bads[i].x - buddy.x) + Math.abs(bads[i].y - buddy.y);
+        if (dd < bestDist) { bestDist = dd; targetBad = bads[i]; }
+      }
+      if (targetBad) {
+        var bdx = targetBad.x - buddy.x;
+        var bdy = targetBad.y - buddy.y;
+        var blen = Math.sqrt(bdx * bdx + bdy * bdy) || 1;
+        buddy.x += (bdx / blen) * 0.26;
+        buddy.y += (bdy / blen) * 0.26;
+        buddy.flip = bdx < 0;
+        if (blen < 10 && Math.random() < 0.05) {
+          catchBad(targetBad);
+        }
+      }
+
+      // Bad Red T-Rexes swim and occasionally chase player
+      for (var j = 0; j < bads.length; j++) {
+        var bd = bads[j];
+        if (bd.caught) continue;
+        bd.chase++;
+        var chasing = (bd.chase % 180) > 100;
+        if (chasing && invuln === 0) {
+          var cx = player.x - bd.x;
+          var cy = player.y - bd.y;
+          var cl = Math.sqrt(cx * cx + cy * cy) || 1;
+          bd.x += (cx / cl) * 0.34;
+          bd.y += (cy / cl) * 0.34;
+          bd.flip = cx < 0;
+        } else {
+          bd.x += bd.vx;
+          bd.y += bd.vy;
+          if (bd.x < 10 || bd.x > COLS - 22) bd.vx = -bd.vx;
+          if (bd.y < 16 || bd.y > SEABED - 16) bd.vy = -bd.vy;
+          bd.flip = bd.vx < 0;
+        }
+
+        // Check if Red T-Rex captures player
+        if (invuln === 0 && Math.abs(bd.x - player.x) < 11 && Math.abs(bd.y - player.y) < 10) {
+          startEscapePuzzle();
+          return;
+        }
+      }
+
+      // Nets flying
+      for (var n = nets.length - 1; n >= 0; n--) {
+        var nt = nets[n];
+        nt.x += nt.vx;
+        nt.y += nt.vy;
+        nt.life--;
+        var hit = false;
+        for (var k = 0; k < bads.length; k++) {
+          var r = bads[k];
+          if (!r.caught && nt.x >= r.x - 2 && nt.x <= r.x + 18 && nt.y >= r.y - 2 && nt.y <= r.y + 15) {
+            catchBad(r);
+            hit = true;
+            break;
+          }
+        }
+        if (hit || nt.life <= 0 || nt.x < 0 || nt.x > COLS || nt.y < 0 || nt.y > SEABED) {
+          nets.splice(n, 1);
+        }
+      }
+    }
+
+    for (var c = 0; c < puzzle.choices.length; c++) {
+      if (puzzle.choices[c].glow > 0) puzzle.choices[c].glow--;
+    }
+
+    for (var p = particles.length - 1; p >= 0; p--) {
+      particles[p].x += particles[p].vx;
+      particles[p].y += particles[p].vy;
+      particles[p].life--;
+      if (particles[p].life <= 0) particles.splice(p, 1);
+    }
+  }
+
+  function draw() {
+    var grad = ctx.createLinearGradient(0, 0, 0, ROWS);
+    grad.addColorStop(0, '#0a3a66');
+    grad.addColorStop(0.6, '#072448');
+    grad.addColorStop(1, '#041226');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, COLS, ROWS);
+
+    ctx.fillStyle = 'rgba(100,220,255,0.06)';
+    for (var r = 0; r < 3; r++) {
+      var rx = 18 + r * 38 + Math.sin(t * 0.5 + r) * 3;
+      ctx.fillRect(Math.round(rx), 0, 8, SEABED);
+    }
+
+    ctx.fillStyle = '#c2a266';
+    ctx.fillRect(0, SEABED, COLS, ROWS - SEABED);
+    ctx.fillStyle = '#a48349';
+    ctx.fillRect(0, SEABED, COLS, 2);
+
+    for (var s = 0; s < seaweeds.length; s++) {
+      var sw = seaweeds[s];
+      ctx.fillStyle = '#22aa66';
+      for (var y = 0; y < sw.h; y += 2) {
+        var off = Math.round(Math.sin(t * 1.5 + y * 0.3 + s) * 1.2);
+        ctx.fillRect(sw.x + off, SEABED - y - 2, 2, 2);
+      }
+    }
+
+    ctx.fillStyle = '#88eeff';
+    for (var b = 0; b < bubbles.length; b++) {
+      ctx.fillRect(Math.round(bubbles[b].x), Math.round(bubbles[b].y), 1, 1);
+    }
+
+    // Draw CPU Green Buddy
+    drawSprite(TREX, BUDDY_PAL, buddy.x, buddy.y + Math.sin(t * 3 + 1) * 1, buddy.flip);
+
+    // Draw Bad Red T-Rexes (with net cage if caught)
+    for (var j = 0; j < bads.length; j++) {
+      var bd = bads[j];
+      drawSprite(TREX, RED_PAL, bd.x, bd.y + (bd.caught ? 0 : Math.sin(t * 3 + j) * 1), bd.flip);
+      if (bd.caught) {
+        ctx.strokeStyle = '#55ff88';
+        ctx.strokeRect(Math.round(bd.x) - 1, Math.round(bd.y) - 1, 18, 15);
+      } else if ((bd.chase % 180) > 100 && phase === 'swim') {
+        drawText('!', Math.round(bd.x + 8), Math.round(bd.y - 6), '#ff5555', 'center');
+      }
+    }
+
+    // Draw Player Green T-Rex (with bubble cage if in puzzle!)
+    if (invuln % 6 < 4 || phase !== 'swim') {
+      drawSprite(TREX, GREEN_PAL, player.x, player.y + Math.sin(t * 3) * 1, player.flip);
+    }
+    if (phase === 'puzzle') {
+      ctx.strokeStyle = '#ff6666';
+      ctx.strokeRect(Math.round(player.x) - 2, Math.round(player.y) - 2, 20, 17);
+    }
+
+    // Nets
+    for (var n = 0; n < nets.length; n++) {
+      ctx.fillStyle = '#55ff88';
+      ctx.fillRect(Math.round(nets[n].x) - 2, Math.round(nets[n].y) - 2, 5, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(nets[n].x), Math.round(nets[n].y), 1, 1);
+    }
+
+    // Escape Puzzle UI (ABC & 123)
+    if (phase === 'puzzle') {
+      ctx.fillStyle = 'rgba(4,16,32,0.75)';
+      ctx.fillRect(6, 14, 116, 68);
+      ctx.strokeStyle = '#ffdd44';
+      ctx.strokeRect(6.5, 14.5, 115, 67);
+
+      drawText('CAPTURED! FIND ' + puzzle.mode + ':', 64, 19, '#ffee66', 'center');
+      drawText(puzzle.target, 64, 30, '#ffffff', 'center', 2);
+
+      for (var c = 0; c < puzzle.choices.length; c++) {
+        var ch = puzzle.choices[c];
+        var isTarget = (ch.ch === puzzle.target);
+        if (puzzle.showHelp && isTarget) {
+          var ay = ch.y - 16 + Math.round(Math.sin(t * 6) * 2);
+          ctx.fillStyle = '#ffee44';
+          ctx.fillRect(ch.x - 1, ay - 2, 2, 4);
+          ctx.fillRect(ch.x - 3, ay + 1, 6, 1);
+          ctx.fillRect(ch.x - 1, ay + 2, 2, 1);
+        }
+        ctx.fillStyle = (puzzle.showHelp && isTarget && Math.sin(t * 5) > 0) ? '#ffffff' : ch.col;
+        ctx.fillRect(ch.x - 10, ch.y - 10, 20, 20);
+        ctx.fillStyle = '#082038';
+        ctx.fillRect(ch.x - 8, ch.y - 8, 16, 16);
+        drawText(ch.ch, ch.x, ch.y - 5, '#ffffff', 'center', 2);
+      }
+    }
+
+    if (phase === 'won') {
+      drawText('YOU CAUGHT THEM!', 64, 20, '#ffdd44', 'center');
+      ctx.fillStyle = '#1b6688';
+      ctx.fillRect(34, 64, 60, 16);
+      ctx.strokeStyle = '#66eeff';
+      ctx.strokeRect(34.5, 64.5, 59, 15);
+      drawText('PLAY AGAIN', 64, 70, '#ffffff', 'center');
+    }
+
+    for (var k = 0; k < particles.length; k++) {
+      ctx.fillStyle = particles[k].col;
+      ctx.fillRect(Math.round(particles[k].x), Math.round(particles[k].y), 1, 1);
+    }
+
+    ctx.fillStyle = '#102a44';
+    ctx.fillRect(2, 2, 28, 9);
+    ctx.fillStyle = '#44aadd';
+    ctx.fillRect(2, 2, 28, 1);
+    ctx.fillRect(2, 10, 28, 1);
+    drawText('GAMES', 16, 4, '#ffffff', 'center');
+
+    drawText('CAUGHT:' + caughtCount() + '/2  S:' + score, 125, 4, '#ffdd44', 'right');
+
+    if (phase === 'swim') {
+      ctx.fillStyle = '#146633';
+      ctx.fillRect(3, 70, 31, 13);
+      ctx.fillStyle = '#55ff88';
+      ctx.fillRect(3, 70, 31, 1);
+      ctx.fillRect(3, 82, 31, 1);
+      drawText('NET!', 18, 74, '#ffffff', 'center');
+      drawText('TAP RED REX OR NET', 78, 88, '#eef6ff', 'center');
+    }
+  }
+
+  function loop() {
+    update();
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

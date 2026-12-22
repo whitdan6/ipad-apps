@@ -1,0 +1,51 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Build / packaging artifacts
+**/build/
+**/.theos/
+**/packages/
+**/*.deb
+**/deb_work/
+**/pkg/
+**/*.app/
+
+# Secrets & local config
+**/.bambu_token
+**/config.json
+**/fleet.json
+!**/*.example.json
+!**/*.example.*
+**/.env
+**/.env.*
+**/*.pem
+**/id_rsa
+**/id_rsa.pub
+**/deploy_key*
+**/*_deploy*
+
+# Python / Node
+**/.venv/
+**/venv/
+**/__pycache__/
+**/node_modules/
+**/*.log
+
+# SDK (too large; keep local — see docs/AI_README_FIRST.md)
+.sdk/
+**/.sdk/
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*~
+
+# Starlight Hill baked mountain archive (~92 MB, too large for GitHub's 50 MB warning / 100 MB limit).
+# Regenerate with: cd apps/StarlightHill && npm ci --prefix tools && node tools/bake.cjs
+apps/StarlightHill/Resources/Art/Mountain.bin
+
+# Local secrets
+**/Secrets.plist

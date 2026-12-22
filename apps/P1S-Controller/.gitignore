@@ -1,0 +1,5 @@
+windows-bridge/config.json
+windows-bridge/.venv/
+windows-bridge/*.log
+ipad-app/build/
+.DS_Store

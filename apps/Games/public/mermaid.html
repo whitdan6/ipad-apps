@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Mermaid Rescue</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  #game {
+    position: absolute; top: 50%; left: 50%;
+    -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
+  }
+  #hint {
+    position: absolute; bottom: 14px; left: 0; right: 0; text-align: center;
+    font: bold 18px Courier, monospace; color: #ffe14d; text-shadow: 2px 2px 0 #0a2444;
+    pointer-events: none;
+  }
+  #back {
+    position: absolute; top: 8px; left: 8px; z-index: 3;
+    font: bold 20px Courier, monospace; color: #ffe14d;
+    background: #140c22; border: 3px solid #ffe14d; padding: 8px 12px;
+    text-decoration: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<a id="back" href="index.html">GAMES</a>
+<div id="hint">swim to the matching pearl!</div>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var SEABED = 84;
+  var CAGE = { x: 86, y: 30, w: 30, h: 36 };
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var hint = document.getElementById('hint');
+  var bg = document.createElement('canvas');
+  var bgCtx = bg.getContext('2d');
+  var cell = 8;
+
+  // Web Audio (iOS 9 safe)
+  var audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function tone(freq, dur, type) {
+    try {
+      if (!audioCtx) return;
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function sprite(rows) {
+    var px = [];
+    for (var y = 0; y < rows.length; y++) {
+      for (var x = 0; x < rows[y].length; x++) {
+        var k = rows[y].charAt(x);
+        if (k !== '.') px.push({ x: x, y: y, k: k });
+      }
+    }
+    return { w: rows[0].length, h: rows.length, px: px };
+  }
+
+  var FAIRY_UP = sprite([
+    '....YYY......',
+    '...YFFFY.....',
+    'CC.FEFEF.CC.W',
+    'CCC.FFF.CCCR.',
+    'CCCC.P.CCCR..',
+    '.CC.PPP.CR...',
+    '...PPPPP.....',
+    '..PPPPPPP....',
+    '....F.F......'
+  ]);
+  var FAIRY_DOWN = sprite([
+    '....YYY......',
+    '...YFFFY.....',
+    '...FEFEF....W',
+    '.CC.FFF.CC.R.',
+    'CCCC.P.CCCR..',
+    'CCC.PPP.CR...',
+    '.C.PPPPP.....',
+    '..PPPPPPP....',
+    '....F.F......'
+  ]);
+  var FAIRY_PAL = {
+    Y: '#ffe14d', F: '#ffd2b0', E: '#222222', C: '#bff3ff',
+    P: '#ff6fb5', R: '#c08850', W: '#fff6a8'
+  };
+
+  var MERMAID_SAD = sprite([
+    '....G.G....',
+    '...GGGGG...',
+    '..OOOOOOO..',
+    '..OFFFFFO..',
+    '..OFEFEFO..',
+    '..OOFFFOO..',
+    '...OBBBO...',
+    '...BBBBB...',
+    '..OBTTTBO..',
+    '...TTTTT...',
+    '...TTTTT...',
+    '....TTT....',
+    '....TTT....',
+    '...TT.TT...',
+    '..TT...TT..'
+  ]);
+  var MERMAID_HAPPY = sprite([
+    '....G.G....',
+    '...GGGGG...',
+    '..OOOOOOO..',
+    '..OFFFFFO..',
+    '..OFEFEFO..',
+    '..OOFFFOO..',
+    '.F.OBBBO.F.',
+    '..FBBBBBF..',
+    '...BTTTB...',
+    '...TTTTT...',
+    '...TTTTT...',
+    '....TTT....',
+    '....TTT....',
+    '..TTT.TTT..',
+    '.TT.....TT.'
+  ]);
+  var MERMAID_PAL = {
+    G: '#ffe14d', O: '#ff6fb5', F: '#ffd2b0', E: '#222244',
+    B: '#ff9ac8', T: '#3ee0b8'
+  };
+
+  var CLAM = sprite([
+    '..SSSSSS..',
+    '.SSSSSSSS.',
+    'SSPPPPPPSS',
+    'SDDDDDDDDS',
+    '.DDDDDDDD.'
+  ]);
+
+  var HEART = sprite(['RR.RR', 'RRRRR', '.RRR.', '..R..']);
+  var HEART_PAL = { R: '#ff4f9b' };
+
+  var GEM_COLORS = [
+    { name: 'pink', main: '#ff5fa8', hi: '#ffc6e2', dark: '#9e1f5c' },
+    { name: 'gold', main: '#ffd633', hi: '#fff7b2', dark: '#a67400' },
+    { name: 'aqua', main: '#42f5d4', hi: '#c8fff5', dark: '#108a78' },
+    { name: 'violet', main: '#b87aff', hi: '#ebd6ff', dark: '#6228a8' }
+  ];
+
+  var SPARKLE = ['#ffffff', '#fff6a8', '#ffb0e0', '#9ef7ff'];
+  var RAINBOW = ['#ff4d4d', '#ff9a2e', '#ffe14d', '#5fd35f', '#4da6ff', '#a066ff'];
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function hash(x, y) { return ((x * 73856093) ^ (y * 19349663)) >>> 0; }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function px(c, x, y) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x) * cell, Math.round(y) * cell, cell, cell);
+  }
+
+  function drawSprite(s, pal, x, y, dir) {
+    var ox = Math.round(x), oy = Math.round(y);
+    for (var i = 0; i < s.px.length; i++) {
+      var p = s.px[i];
+      px(pal[p.k], ox + (dir < 0 ? s.w - 1 - p.x : p.x), oy + p.y);
+    }
+  }
+
+  function text(str, x, y, color, size) {
+    ctx.font = 'bold ' + Math.round(cell * size) + 'px Courier, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#08203a';
+    ctx.fillText(str, x * cell + Math.max(1, cell / 2), y * cell + Math.max(1, cell / 2));
+    ctx.fillStyle = color;
+    ctx.fillText(str, x * cell, y * cell);
+  }
+
+  function buildBackground() {
+    bg.width = COLS * cell;
+    bg.height = ROWS * cell;
+    var b = bgCtx;
+    function dot(c, x, y) { b.fillStyle = c; b.fillRect(x * cell, y * cell, cell, cell); }
+    var x, y, h, u, r, g, bl;
+
+    for (y = 0; y < SEABED; y++) {
+      u = y / SEABED;
+      r = (14 - u * 8) | 0;
+      g = (95 - u * 55) | 0;
+      bl = (158 - u * 58) | 0;
+      b.fillStyle = 'rgb(' + r + ',' + g + ',' + bl + ')';
+      b.fillRect(0, y * cell, COLS * cell, cell);
+    }
+
+    for (x = 0; x < COLS; x++) {
+      var wave = Math.round(2 + Math.sin(x * 0.2) * 1);
+      dot('#7ef0ff', x, wave);
+      dot('#42b8e8', x, wave + 1);
+      if (x % 22 < 6) {
+        for (y = wave + 2; y < 56; y++) {
+          if (hash(x, y) % 5 === 0) dot('rgba(170, 245, 255, 0.14)', x + ((y / 4) | 0), y);
+        }
+      }
+    }
+
+    for (x = 0; x < COLS; x++) {
+      var hill = SEABED + Math.round(Math.sin(x * 0.1) * 1.5);
+      for (y = hill; y < ROWS; y++) {
+        h = hash(x, y) % 100;
+        var sc = y === hill ? '#f2d98d' : h < 20 ? '#c9a658' : h < 24 ? '#fff2be' : '#dfc072';
+        dot(sc, x, y);
+      }
+    }
+
+    function coral(cx, cy, c1, c2) {
+      var pts = [[-2,0],[-1,0],[0,0],[1,0],[2,0],[-2,-1],[0,-1],[2,-1],[-2,-2],[0,-2],[1,-2],[2,-2],[-1,-3],[1,-3]];
+      for (var i = 0; i < pts.length; i++) {
+        dot(i % 3 === 0 ? c2 : c1, cx + pts[i][0], cy + pts[i][1]);
+      }
+    }
+    coral(10, SEABED, '#ff6b8b', '#ffa8bc');
+    coral(40, SEABED + 1, '#ff9a3c', '#ffd088');
+    coral(72, SEABED, '#b066ff', '#dfb8ff');
+    coral(118, SEABED, '#ff5f9e', '#ffb0d0');
+  }
+
+  // ---- Kindergarten Progressive Curriculum ----
+  var CVC_FIRST = [
+    { prompt: '_AT (CAT)', ans: 'C', decoys: ['B', 'D', 'M', 'S'] },
+    { prompt: '_OG (DOG)', ans: 'D', decoys: ['L', 'F', 'B', 'P'] },
+    { prompt: '_UN (SUN)', ans: 'S', decoys: ['R', 'F', 'B', 'N'] },
+    { prompt: '_UG (BUG)', ans: 'B', decoys: ['H', 'R', 'M', 'T'] },
+    { prompt: '_IG (PIG)', ans: 'P', decoys: ['W', 'D', 'F', 'B'] },
+    { prompt: '_OX (FOX)', ans: 'F', decoys: ['B', 'P', 'S', 'M'] },
+    { prompt: '_AT (HAT)', ans: 'H', decoys: ['C', 'M', 'P', 'R'] }
+  ];
+  var CVC_VOWEL = [
+    { prompt: 'C_T (CAT)', ans: 'A', decoys: ['E', 'I', 'O', 'U'] },
+    { prompt: 'D_G (DOG)', ans: 'O', decoys: ['A', 'E', 'I', 'U'] },
+    { prompt: 'P_G (PIG)', ans: 'I', decoys: ['A', 'E', 'O', 'U'] },
+    { prompt: 'S_N (SUN)', ans: 'U', decoys: ['A', 'E', 'I', 'O'] },
+    { prompt: 'B_D (BED)', ans: 'E', decoys: ['A', 'I', 'O', 'U'] },
+    { prompt: 'H_T (HAT)', ans: 'A', decoys: ['E', 'I', 'O', 'U'] }
+  ];
+
+  function makeNumQuestion(ans, countChoices, minVal, maxVal, prompt, hintTxt, starCount) {
+    var opts = [String(ans)];
+    while (opts.length < countChoices) {
+      var v = String(minVal + Math.floor(Math.random() * (maxVal - minVal + 1)));
+      if (opts.indexOf(v) === -1) opts.push(v);
+    }
+    return { prompt: prompt, hint: hintTxt, ans: String(ans), options: shuffle(opts), stars: starCount || 0 };
+  }
+
+  function buildQuestion(lvl) {
+    var kind = lvl;
+    if (lvl >= 6) {
+      // Progressive mix of all skills at higher difficulty
+      var pool = [2, 3, 4, 5, 6];
+      kind = pick(pool);
+    }
+
+    var nChoices = lvl >= 4 ? 4 : 3;
+
+    if (kind === 1) {
+      // Level 1: Counting visual stars (1..7)
+      var n = 2 + Math.floor(Math.random() * 5);
+      return makeNumQuestion(n, nChoices, 1, 7, '', 'count the stars and fly to the number!', n);
+    }
+    if (kind === 2) {
+      // Level 2: Number order / missing number
+      var start = 1 + Math.floor(Math.random() * 7);
+      var gap = Math.floor(Math.random() * 3); // 0,1,2
+      var seq = [start, start + 1, start + 2];
+      var ans = seq[gap];
+      seq[gap] = '?';
+      return makeNumQuestion(ans, nChoices, Math.max(1, start - 1), start + 4, seq.join(', '), 'find the missing number!');
+    }
+    if (kind === 3) {
+      // Level 3: Beginning letter phonics
+      var w = pick(CVC_FIRST);
+      var opts = [w.ans].concat(shuffle(w.decoys).slice(0, nChoices - 1));
+      return { prompt: w.prompt, hint: 'what letter starts the word?', ans: w.ans, options: shuffle(opts) };
+    }
+    if (kind === 4) {
+      // Level 4: Addition (within 5, or within 10 at lvl >= 6)
+      var maxSum = lvl >= 6 ? 10 : 6;
+      var a = 1 + Math.floor(Math.random() * (maxSum - 2));
+      var b = 1 + Math.floor(Math.random() * (maxSum - a));
+      return makeNumQuestion(a + b, nChoices, 2, maxSum + 1, a + ' + ' + b + ' = ?', 'add them up and fly to the answer!');
+    }
+    if (kind === 5) {
+      // Level 5: Subtraction
+      var top = 3 + Math.floor(Math.random() * (lvl >= 6 ? 7 : 4));
+      var sub = 1 + Math.floor(Math.random() * (top - 1));
+      return makeNumQuestion(top - sub, nChoices, 1, top, top + ' - ' + sub + ' = ?', 'subtract and fly to the answer!');
+    }
+    // Level 6+: Missing middle vowel OR skip counting by 2s/10s
+    if (Math.random() < 0.5) {
+      var vw = pick(CVC_VOWEL);
+      var vopts = [vw.ans].concat(shuffle(vw.decoys).slice(0, nChoices - 1));
+      return { prompt: vw.prompt, hint: 'find the missing vowel!', ans: vw.ans, options: shuffle(vopts) };
+    } else {
+      var byTen = Math.random() < 0.5;
+      var stepBy = byTen ? 10 : 2;
+      var base = byTen ? 10 : 2;
+      var s = base * (1 + Math.floor(Math.random() * 3));
+      var missing = s + stepBy;
+      var optsS = [String(missing), String(missing + stepBy), String(missing - 1), String(missing + 1)];
+      return { prompt: s + ', ?, ' + (s + stepBy * 2), hint: 'count by ' + stepBy + 's!', ans: String(missing), options: shuffle(optsS.slice(0, nChoices)) };
+    }
+  }
+
+  // ---- state ----
+  var fairy = { x: 24, y: 48, tx: 24, ty: 48, dir: 1, wandCharge: 0 };
+  var pearls = [];
+  var round = 0;
+  var step = 0;
+  var totalLocks = 3;
+  var currentQ = null;
+  var mode = 'puzzle'; // 'puzzle', 'wand', 'beam', 'freed'
+  var modeTimer = 0;
+  var beamTimer = 0;
+  var wrongTimer = 0;
+  var cageShake = 0;
+  var particles = [];
+  var bubbles = [];
+  var floaters = [];
+  var t = 0;
+
+  var SEAWEED = [
+    { x: 6, h: 16, c: '#28a86b' },
+    { x: 18, h: 12, c: '#38c87e' },
+    { x: 54, h: 14, c: '#28a86b' },
+    { x: 78, h: 18, c: '#38c87e' },
+    { x: 122, h: 15, c: '#28a86b' }
+  ];
+
+  function sparkleBurst(x, y, n, speed, cols) {
+    var palette = cols || SPARKLE;
+    for (var i = 0; i < n; i++) {
+      var a = rand(0, Math.PI * 2), s = rand(speed * 0.4, speed);
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        age: 0, life: rand(0.45, 1.0), c: palette[i % palette.length]
+      });
+    }
+  }
+
+  function spawnBubble(x, y) {
+    bubbles.push({ x: x + rand(-1, 1), y: y, vy: rand(6, 12), age: 0, life: rand(1.5, 3.2) });
+  }
+
+  function setupQuestion() {
+    currentQ = buildQuestion(round);
+    var count = currentQ.options.length;
+    var slots = count === 3
+      ? [{ x: 20, y: 34 }, { x: 42, y: 66 }, { x: 66, y: 38 }]
+      : [{ x: 16, y: 32 }, { x: 22, y: 68 }, { x: 50, y: 34 }, { x: 64, y: 66 }];
+
+    pearls = [];
+    for (var i = 0; i < count; i++) {
+      pearls.push({
+        id: i,
+        label: currentQ.options[i],
+        x: slots[i].x,
+        y: slots[i].y,
+        cooldown: 0,
+        ph: rand(0, 6)
+      });
+      sparkleBurst(slots[i].x, slots[i].y, 6, 14, [GEM_COLORS[i].hi, GEM_COLORS[i].main]);
+    }
+    hint.textContent = currentQ.hint;
+    hint.style.opacity = '1';
+  }
+
+  function startRound() {
+    round++;
+    mode = 'puzzle';
+    step = 0;
+    totalLocks = 3;
+    fairy.wandCharge = 0;
+    wrongTimer = 0;
+    cageShake = 0;
+    setupQuestion();
+  }
+
+  function fireWandBeam() {
+    mode = 'beam';
+    beamTimer = 0.7;
+    cageShake = 0.7;
+    var wx = fairy.x + (fairy.dir > 0 ? 7 : -7);
+    var wy = fairy.y - 1;
+    sparkleBurst(wx, wy, 14, 24, RAINBOW);
+    tone(660, 0.3, 'sine');
+  }
+
+  function freeMermaid() {
+    mode = 'freed';
+    modeTimer = 3.6;
+    var cx = CAGE.x + CAGE.w / 2, cy = CAGE.y + CAGE.h / 2;
+    sparkleBurst(cx, cy, 34, 38, RAINBOW);
+    for (var i = 0; i < 5; i++) {
+      floaters.push({ x: cx + rand(-10, 10), y: cy + rand(-12, 4), age: 0, life: rand(1.6, 2.4) });
+    }
+    tone(784, 0.35, 'triangle');
+    hint.textContent = 'level ' + round + ' complete! mermaid is free!';
+    hint.style.opacity = '1';
+  }
+
+  function checkPuzzleTouch() {
+    if (mode !== 'puzzle' || !currentQ) return;
+    for (var i = 0; i < pearls.length; i++) {
+      var p = pearls[i];
+      if (p.cooldown > 0) continue;
+      var dx = fairy.x - p.x, dy = fairy.y - p.y;
+      if (dx * dx + dy * dy < 64) {
+        if (p.label === currentQ.ans) {
+          step++;
+          var col = GEM_COLORS[p.id];
+          sparkleBurst(p.x, p.y, 18, 26, [col.hi, col.main, '#ffffff']);
+          var lockX = CAGE.x + 8 + (step - 1) * 7;
+          sparkleBurst(lockX, CAGE.y - 5, 12, 18, [col.hi, '#ffffff']);
+          tone(523 + step * 80, 0.18, 'triangle');
+          if (step >= totalLocks) {
+            mode = 'wand';
+            fairy.wandCharge = 1;
+            pearls = [];
+            hint.textContent = 'wand charged! tap the cage to free her!';
+            hint.style.opacity = '1';
+          } else {
+            setupQuestion();
+          }
+        } else {
+          p.cooldown = 0.9;
+          wrongTimer = 0.8;
+          tone(210, 0.12, 'sawtooth');
+          sparkleBurst(p.x, p.y, 8, 12, ['#ff6b6b', '#ffffff']);
+        }
+        break;
+      }
+    }
+  }
+
+  function update(dt) {
+    t += dt;
+    wrongTimer = Math.max(0, wrongTimer - dt);
+    cageShake = Math.max(0, cageShake - dt);
+
+    var ease = Math.min(1, dt * 6);
+    var mx = (fairy.tx - fairy.x) * ease;
+    var my = (fairy.ty - fairy.y) * ease;
+    if (Math.abs(mx) > 0.08) fairy.dir = mx > 0 ? 1 : -1;
+    fairy.x += mx;
+    fairy.y += my;
+
+    if (Math.abs(mx) + Math.abs(my) > 0.15) {
+      if (Math.random() < 0.55) {
+        var trailCol = mode === 'wand' || mode === 'beam'
+          ? RAINBOW[Math.floor(rand(0, RAINBOW.length))]
+          : GEM_COLORS[step % GEM_COLORS.length].hi;
+        particles.push({
+          x: fairy.x + rand(-1, 1), y: fairy.y + 2,
+          vx: rand(-2, 2), vy: rand(-2, 3), age: 0, life: rand(0.35, 0.7), c: trailCol
+        });
+      }
+      if (Math.random() < 0.15) spawnBubble(fairy.x, fairy.y - 3);
+    }
+
+    if (Math.random() < 3 * dt) spawnBubble(CAGE.x + CAGE.w / 2 + rand(-4, 4), CAGE.y + 12);
+    if (Math.random() < 2 * dt) spawnBubble(rand(8, COLS - 8), SEABED - 2);
+
+    for (var i = 0; i < pearls.length; i++) {
+      if (pearls[i].cooldown > 0) pearls[i].cooldown -= dt;
+    }
+
+    checkPuzzleTouch();
+
+    if (mode === 'wand') {
+      var cx = CAGE.x + CAGE.w / 2, cy = CAGE.y + CAGE.h / 2;
+      if (Math.abs(fairy.x - cx) < 22 && Math.abs(fairy.y - cy) < 22) {
+        fireWandBeam();
+      }
+    } else if (mode === 'beam') {
+      beamTimer -= dt;
+      if (Math.random() < 24 * dt) {
+        sparkleBurst(CAGE.x + rand(4, CAGE.w - 4), CAGE.y + rand(4, CAGE.h - 4), 3, 24, RAINBOW);
+      }
+      if (beamTimer <= 0) freeMermaid();
+    } else if (mode === 'freed') {
+      modeTimer -= dt;
+      if (Math.random() < 6 * dt) {
+        floaters.push({ x: CAGE.x + rand(6, CAGE.w - 6), y: CAGE.y + 8, age: 0, life: 1.4 });
+      }
+      if (modeTimer <= 0) startRound();
+    }
+
+    var alive = [];
+    for (i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      p.age += dt;
+      if (p.age >= p.life) continue;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 1 - dt * 2; p.vy *= 1 - dt * 2;
+      alive.push(p);
+    }
+    particles = alive;
+
+    alive = [];
+    for (i = 0; i < bubbles.length; i++) {
+      var b = bubbles[i];
+      b.age += dt;
+      if (b.age >= b.life || b.y < 4) continue;
+      b.y -= b.vy * dt;
+      b.x += Math.sin(t * 4 + i) * 2 * dt;
+      alive.push(b);
+    }
+    bubbles = alive;
+
+    alive = [];
+    for (i = 0; i < floaters.length; i++) {
+      var f = floaters[i];
+      f.age += dt;
+      if (f.age >= f.life) continue;
+      f.y -= 7 * dt;
+      alive.push(f);
+    }
+    floaters = alive;
+  }
+
+  function drawSeaweed() {
+    for (var i = 0; i < SEAWEED.length; i++) {
+      var s = SEAWEED[i];
+      for (var y = 0; y < s.h; y++) {
+        var sway = Math.round(Math.sin(t * 2.2 + y * 0.35 + i) * (y / s.h) * 1.6);
+        px(y % 4 === 0 ? '#5ce69a' : s.c, s.x + sway, SEABED - y);
+        if (y % 3 === 1) px(s.c, s.x + sway + 1, SEABED - y);
+      }
+    }
+  }
+
+  function drawGem(cx, cy, col, lit, pulse) {
+    var x = Math.round(cx), y = Math.round(cy);
+    var cMain = lit ? col.main : '#2a3d52';
+    var cHi = lit ? col.hi : '#48607a';
+    var cDark = lit ? col.dark : '#182433';
+    if (pulse && Math.floor(t * 6) % 2 === 0) {
+      px('#ffffff', x, y - 3); px('#ffffff', x, y + 3);
+      px('#ffffff', x - 3, y); px('#ffffff', x + 3, y);
+    }
+    for (var dy = -2; dy <= 2; dy++) {
+      for (var dx = -2; dx <= 2; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) > 3) continue;
+        var colr = (dx < 0 && dy < 0) ? cHi : (dx > 0 || dy > 0) ? cDark : cMain;
+        px(colr, x + dx, y + dy);
+      }
+    }
+  }
+
+  function drawPearls() {
+    for (var i = 0; i < pearls.length; i++) {
+      var p = pearls[i];
+      var col = GEM_COLORS[p.id];
+      var bob = Math.sin(t * 3 + p.ph) * 1.2;
+      var pal = { S: '#ffd0e0', P: '#ff96b8', D: p.cooldown > 0 ? '#663344' : col.dark };
+      drawSprite(CLAM, pal, p.x - 5, p.y + 2, 1);
+      drawGem(p.x, p.y - 1 + bob, col, p.cooldown <= 0, p.cooldown > 0);
+      // Clear answer label above the pearl
+      text(p.label, p.x, p.y - 8 + bob, p.cooldown > 0 ? '#ff7777' : '#ffffff', 5.5);
+    }
+  }
+
+  function drawCage() {
+    var sx = cageShake > 0 ? Math.round(rand(-1, 1)) : 0;
+    var x0 = CAGE.x + sx, y0 = CAGE.y, x1 = x0 + CAGE.w, y1 = y0 + CAGE.h;
+    var x, y;
+
+    var startX = x0 + (CAGE.w - (totalLocks - 1) * 7) / 2;
+    for (var i = 0; i < totalLocks; i++) {
+      var col = GEM_COLORS[i % GEM_COLORS.length];
+      var unlocked = i < step;
+      drawGem(startX + i * 7, y0 - 5, col, unlocked, i === step && mode === 'puzzle');
+      if (unlocked) px('#ffffff', startX + i * 7, y0 - 5);
+    }
+
+    if (mode === 'freed') return;
+
+    var bar = mode === 'wand' && Math.floor(t * 8) % 2 ? '#fff6a8' : '#7fd8ff';
+    var frame = '#ff8a5c';
+    for (x = x0; x <= x1; x++) {
+      px(frame, x, y0); px(frame, x, y0 + 1);
+      px(frame, x, y1); px(frame, x, y1 - 1);
+    }
+    for (y = y0; y <= y1; y++) {
+      px(frame, x0, y); px(frame, x1, y);
+    }
+    for (x = x0 + 6; x < x1; x += 6) {
+      for (y = y0 + 2; y < y1 - 1; y++) {
+        if (y % 2 === 0 || mode !== 'beam') px(bar, x, y);
+      }
+    }
+  }
+
+  function drawMermaid() {
+    var sx = cageShake > 0 ? Math.round(rand(-1, 1)) : 0;
+    var mx = CAGE.x + 10 + sx;
+    var my = CAGE.y + 11 + Math.sin(t * 2.5) * 1.2;
+    if (mode === 'freed') {
+      my -= Math.abs(Math.sin(t * 5)) * 4;
+      drawSprite(MERMAID_HAPPY, MERMAID_PAL, mx, my, -1);
+    } else {
+      drawSprite(MERMAID_SAD, MERMAID_PAL, mx, my, 1);
+    }
+  }
+
+  function drawBeam() {
+    if (mode !== 'beam') return;
+    var wx = fairy.x + (fairy.dir > 0 ? 7 : -7);
+    var wy = fairy.y - 1;
+    var tx = CAGE.x + CAGE.w / 2;
+    var ty = CAGE.y + CAGE.h / 2;
+    var steps = 28;
+    for (var i = 0; i <= steps; i++) {
+      var u = i / steps;
+      var bx = wx + (tx - wx) * u + Math.sin(t * 30 + i) * 0.8;
+      var by = wy + (ty - wy) * u + Math.cos(t * 30 + i) * 0.8;
+      px(RAINBOW[(i + Math.floor(t * 20)) % RAINBOW.length], bx, by);
+    }
+  }
+
+  function render() {
+    ctx.drawImage(bg, 0, 0);
+    drawSeaweed();
+    drawPearls();
+    drawMermaid();
+    drawCage();
+    drawBeam();
+
+    var i;
+    for (i = 0; i < bubbles.length; i++) px('#c8f8ff', bubbles[i].x, bubbles[i].y);
+    for (i = 0; i < particles.length; i++) px(particles[i].c, particles[i].x, particles[i].y);
+    for (i = 0; i < floaters.length; i++) drawSprite(HEART, HEART_PAL, floaters[i].x, floaters[i].y, 1);
+
+    var flap = Math.floor(t * 12) % 2;
+    var bob = Math.sin(t * 4) * 0.7;
+    drawSprite(flap ? FAIRY_UP : FAIRY_DOWN, FAIRY_PAL, fairy.x - 6, fairy.y - 4 + bob, fairy.dir);
+
+    if (mode === 'wand' || mode === 'beam') {
+      var tipX = fairy.x + (fairy.dir > 0 ? 6 : -6);
+      var tipY = fairy.y - 2 + bob;
+      var glow = RAINBOW[Math.floor(t * 12) % RAINBOW.length];
+      px('#ffffff', tipX, tipY);
+      px(glow, tipX - 1, tipY); px(glow, tipX + 1, tipY);
+      px(glow, tipX, tipY - 1); px(glow, tipX, tipY + 1);
+    }
+
+    // Top-right Level badge
+    text('LV ' + round, 114, 7, '#ffe14d', 4.5);
+
+    // Question banner during puzzle
+    if (mode === 'puzzle' && currentQ) {
+      ctx.fillStyle = 'rgba(8,32,58,0.82)';
+      ctx.fillRect(26 * cell, 4 * cell, 76 * cell, 13 * cell);
+      ctx.strokeStyle = '#42f5d4';
+      ctx.lineWidth = Math.max(1, cell * 0.5);
+      ctx.strokeRect(26 * cell, 4 * cell, 76 * cell, 13 * cell);
+      if (currentQ.stars > 0) {
+        var gap = 10;
+        var sx0 = 64 - ((currentQ.stars - 1) * gap) / 2;
+        for (var si = 0; si < currentQ.stars; si++) {
+          var sx = Math.round(sx0 + si * gap);
+          var sy = 10;
+          px('#ffe14d', sx, sy - 2); px('#ffe14d', sx, sy + 2);
+          px('#ffe14d', sx - 2, sy); px('#ffe14d', sx + 2, sy);
+          px('#ffe14d', sx - 1, sy - 1); px('#ffe14d', sx + 1, sy - 1);
+          px('#ffe14d', sx - 1, sy + 1); px('#ffe14d', sx + 1, sy + 1);
+          px('#ffffff', sx, sy);
+        }
+      } else {
+        text(currentQ.prompt, 64, 10.5, '#ffffff', 5.2);
+      }
+    } else if (mode === 'wand') {
+      text('ZAP CAGE!', 64, 11, '#ffe14d', 5.5);
+    } else if (mode === 'freed') {
+      text('YAY! FREE!', COLS / 2, 20, '#ffe14d', 7);
+    }
+  }
+
+  function layout() {
+    cell = Math.max(1, Math.floor(Math.min(window.innerWidth / COLS, window.innerHeight / ROWS)));
+    canvas.width = COLS * cell;
+    canvas.height = ROWS * cell;
+    buildBackground();
+  }
+
+  function pointTo(clientX, clientY, isTap) {
+    unlockAudio();
+    var rect = canvas.getBoundingClientRect();
+    var gx = clamp((clientX - rect.left) / cell, 4, COLS - 4);
+    var gy = clamp((clientY - rect.top) / cell - 3, 6, SEABED - 2);
+    fairy.tx = gx;
+    fairy.ty = gy;
+
+    if (isTap && mode === 'wand') {
+      var rawY = (clientY - rect.top) / cell;
+      if (gx >= CAGE.x - 10 && gx <= CAGE.x + CAGE.w + 10 && rawY >= CAGE.y - 12 && rawY <= CAGE.y + CAGE.h + 10) {
+        fireWandBeam();
+      }
+    }
+  }
+
+  function goMenu(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    window.location.href = 'index.html';
+  }
+  var back = document.getElementById('back');
+  back.addEventListener('touchstart', goMenu);
+  back.addEventListener('mousedown', goMenu);
+
+  document.addEventListener('touchstart', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    e.preventDefault();
+    var touch = e.changedTouches[0];
+    pointTo(touch.clientX, touch.clientY, true);
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    e.preventDefault();
+    var touch = e.changedTouches[0];
+    pointTo(touch.clientX, touch.clientY, false);
+  });
+  document.addEventListener('mousedown', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    pointTo(e.clientX, e.clientY, true);
+  });
+  document.addEventListener('mousemove', function (e) {
+    if (e.target && e.target.id === 'back') return;
+    pointTo(e.clientX, e.clientY, false);
+  });
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 300); });
+
+  layout();
+  startRound();
+  var last = 0;
+  function frame(now) {
+    var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

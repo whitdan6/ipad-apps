@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dino Tree</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0a1628;
+    display: -webkit-flex; display: flex;
+    -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center;
+    touch-action: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var COLS = 128, ROWS = 96;
+  var GROUND = 82;
+  var GOAL_CANDY = 12;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scale = 1;
+
+  function resize() {
+    var sw = window.innerWidth || 320;
+    var sh = window.innerHeight || 240;
+    scale = Math.max(1, Math.floor(Math.min(sw / COLS, sh / ROWS)));
+    canvas.width = COLS;
+    canvas.height = ROWS;
+    canvas.style.width = (COLS * scale) + 'px';
+    canvas.style.height = (ROWS * scale) + 'px';
+    ctx.imageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize, false);
+  resize();
+
+  var FONT = {
+    'A': [0x2,0x5,0x7,0x5,0x5], 'B': [0x6,0x5,0x6,0x5,0x6], 'C': [0x3,0x4,0x4,0x4,0x3],
+    'D': [0x6,0x5,0x5,0x5,0x6], 'E': [0x7,0x4,0x6,0x4,0x7], 'F': [0x7,0x4,0x6,0x4,0x4],
+    'G': [0x3,0x4,0x5,0x5,0x3], 'H': [0x5,0x5,0x7,0x5,0x5], 'I': [0x7,0x2,0x2,0x2,0x7],
+    'J': [0x1,0x1,0x1,0x5,0x2], 'K': [0x5,0x5,0x6,0x5,0x5], 'L': [0x4,0x4,0x4,0x4,0x7],
+    'M': [0x5,0x7,0x5,0x5,0x5], 'N': [0x5,0x7,0x7,0x5,0x5], 'O': [0x2,0x5,0x5,0x5,0x2],
+    'P': [0x6,0x5,0x6,0x4,0x4], 'Q': [0x2,0x5,0x5,0x7,0x3], 'R': [0x6,0x5,0x6,0x5,0x5],
+    'S': [0x3,0x4,0x2,0x1,0x6], 'T': [0x7,0x2,0x2,0x2,0x2], 'U': [0x5,0x5,0x5,0x5,0x7],
+    'V': [0x5,0x5,0x5,0x5,0x2], 'W': [0x5,0x5,0x5,0x7,0x5], 'X': [0x5,0x5,0x2,0x5,0x5],
+    'Y': [0x5,0x5,0x2,0x2,0x2], 'Z': [0x7,0x1,0x2,0x4,0x7], '0': [0x7,0x5,0x5,0x5,0x7],
+    '1': [0x2,0x6,0x2,0x2,0x7], '2': [0x7,0x1,0x7,0x4,0x7], '3': [0x7,0x1,0x7,0x1,0x7],
+    '4': [0x5,0x5,0x7,0x1,0x1], '5': [0x7,0x4,0x7,0x1,0x7], '6': [0x7,0x4,0x7,0x5,0x7],
+    '7': [0x7,0x1,0x1,0x2,0x2], '8': [0x7,0x5,0x7,0x5,0x7], '9': [0x7,0x5,0x7,0x1,0x7],
+    '!': [0x2,0x2,0x2,0x0,0x2], ':': [0x0,0x2,0x0,0x2,0x0], '/': [0x1,0x1,0x2,0x4,0x4],
+    ' ': [0x0,0x0,0x0,0x0,0x0]
+  };
+
+  function drawText(txt, x, y, col, align) {
+    txt = String(txt).toUpperCase();
+    var w = txt.length * 4 - 1;
+    var sx = align === 'center' ? Math.round(x - w / 2) : (align === 'right' ? x - w : x);
+    ctx.fillStyle = col;
+    for (var i = 0; i < txt.length; i++) {
+      var g = FONT[txt.charAt(i)] || FONT[' '];
+      for (var r = 0; r < 5; r++) {
+        var bits = g[r];
+        for (var c = 0; c < 3; c++) {
+          if (bits & (4 >> c)) ctx.fillRect(sx + i * 4 + c, y + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  // Flying Dinosaur sprites (wings up / wings down) + Christmas-tree gun!
+  var DINO_UP = [
+    '..YY..TTTTTT....',
+    '.YYYYTTTTTTTT...',
+    '..YY.TTTWBTTT...',
+    '.....TTTTTTTT...',
+    '.....TTTT.......',
+    '..FF.TTTTTTT.C..',
+    '.FFFTTTTTTTTGCG.',
+    'TTTTTTTTTT.GGGG.',
+    '.TTTTTTTTTT..B..',
+    '..TTTTTTTT......',
+    '...TTT..TTT.....',
+    '...TT....TT.....',
+    '..LLL....LLL....'
+  ];
+  var DINO_DN = [
+    '......TTTTTT....',
+    '.....TTTTTTTT...',
+    '.....TTTWBTTT...',
+    '..YY.TTTTTTTT...',
+    '.YYYYTTTT.......',
+    '..FF.TTTTTTT.C..',
+    '.FFFTTTTTTTTGCG.',
+    'TTTTTTTTTT.GGGG.',
+    '.TTTTTTTTTT..B..',
+    '..TTTTTTTT......',
+    '...TTT..TTT.....',
+    '...TT....TT.....',
+    '..LLL....LLL....'
+  ];
+  var DINO_PLAYER_PAL = {
+    'T': '#33cc55', 'F': '#88ff77', 'L': '#1d7a33',
+    'W': '#ffffff', 'B': '#112211',
+    'G': '#22aa44', 'C': '#ffdd44', 'Y': '#ffe14d'
+  };
+  var DINO_BUDDY_PAL = {
+    'T': '#22aacc', 'F': '#77eeff', 'L': '#156688',
+    'W': '#ffffff', 'B': '#112233',
+    'G': '#22aa44', 'C': '#ffdd44', 'Y': '#aaffff'
+  };
+
+  var ELF = [
+    '...GGG...',
+    '..GGGGG..',
+    '..FFFFF..',
+    '..FEFEF..',
+    '..RRRRR..',
+    '.RRRRRRR.',
+    '..RR.RR..',
+    '..BB.BB..'
+  ];
+  var ELF_PAL = {
+    'G': '#33cc55', 'F': '#ffd2b0', 'E': '#222222',
+    'R': '#dd3344', 'B': '#664422'
+  };
+
+  function drawSprite(spr, pal, x, y, flipX) {
+    var h = spr.length, w = spr[0].length;
+    var rx = Math.round(x), ry = Math.round(y);
+    for (var r = 0; r < h; r++) {
+      var row = spr[r];
+      for (var c = 0; c < w; c++) {
+        var ch = row.charAt(flipX ? (w - 1 - c) : c);
+        if (ch !== '.' && pal[ch]) {
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(rx + c, ry + r, 1, 1);
+        }
+      }
+    }
+  }
+
+  // Audio + Public-Domain Christmas Music
+  var audioCtx = null;
+  var musicOn = true;
+  var musicStarted = false;
+  var musicTimer = 0;
+  var carolIdx = 0;
+  var noteIdx = 0;
+
+  var CAROLS = [
+    [
+      [64,1],[64,1],[64,2], [64,1],[64,1],[64,2], [64,1],[67,1],[60,1.5],[62,0.5],[64,4],
+      [65,1],[65,1],[65,1.5],[65,0.5], [65,1],[64,1],[64,1],[64,0.5],[64,0.5],
+      [64,1],[62,1],[62,1],[64,1], [62,2],[67,2]
+    ],
+    [
+      [62,1],[67,1],[67,0.5],[69,0.5],[67,0.5],[66,0.5], [64,1],[64,1],[64,1],
+      [69,1],[69,0.5],[71,0.5],[69,0.5],[67,0.5], [66,1],[62,1],[62,1],
+      [71,1],[71,0.5],[72,0.5],[71,0.5],[69,0.5], [67,1],[64,1],[62,0.5],[62,0.5], [64,1],[69,1],[66,1],[67,2]
+    ],
+    [
+      [72,1.5],[71,0.5],[69,1],[67,1], [65,1],[67,1],[69,1],[65,1],
+      [67,0.5],[69,0.5],[71,0.5],[67,0.5],[69,1.5],[67,0.5], [65,1],[64,1],[65,2]
+    ]
+  ];
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      musicStarted = true;
+    } catch (e) {}
+  }
+  function tone(freq, dur, type, vol) {
+    try {
+      if (!audioCtx) return;
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(vol || 0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+  function stepMusic(dt) {
+    if (!musicOn || !musicStarted || !audioCtx) return;
+    musicTimer -= dt;
+    if (musicTimer <= 0) {
+      var song = CAROLS[carolIdx];
+      var pair = song[noteIdx];
+      var freq = 440 * Math.pow(2, (pair[0] - 69) / 12);
+      var sec = pair[1] * 0.44;
+      tone(freq, Math.min(0.8, sec * 0.9), 'sine', 0.045);
+      musicTimer = sec;
+      noteIdx++;
+      if (noteIdx >= song.length) {
+        noteIdx = 0;
+        carolIdx = (carolIdx + 1) % CAROLS.length;
+        musicTimer += 0.6;
+      }
+    }
+  }
+
+  var TREE_CX = 64;
+  var TREE_TOP = 20;
+  var CANDY_COLS = ['#ff4466', '#ffdd44', '#44eeff', '#ff77cc', '#ffffff', '#ff8822'];
+  var SLOTS = [
+    { x: 64, y: 31 },
+    { x: 59, y: 39 }, { x: 69, y: 39 },
+    { x: 55, y: 48 }, { x: 64, y: 47 }, { x: 73, y: 48 },
+    { x: 51, y: 58 }, { x: 60, y: 57 }, { x: 68, y: 57 }, { x: 77, y: 58 },
+    { x: 56, y: 67 }, { x: 72, y: 67 }
+  ];
+
+  var t = 0;
+  var phase = 'play';
+  var score = 0;
+  try { score = parseInt(localStorage.getItem('dinoTreeScore') || '0', 10) || 0; } catch (e) { score = 0; }
+
+  // Control mode: 'BOTH', 'GRN', or 'BLU'
+  var ctrlMode = 'BOTH';
+  var player = { x: 14, y: 46, tx: 14, ty: 46, flip: false, cd: 0 };
+  var buddy = { x: 98, y: 46, tx: 98, ty: 46, vx: 0.22, vy: 0.12, flip: true, cd: 50 };
+  var slots = [];
+  var shots = [];
+  var elves = [];
+  var particles = [];
+  var snow = [];
+  var elfSpawnTimer = 14.0;
+
+  for (var s = 0; s < 24; s++) {
+    snow.push({
+      x: Math.random() * COLS,
+      y: Math.random() * GROUND,
+      sp: 0.15 + Math.random() * 0.25
+    });
+  }
+
+  function resetRound() {
+    phase = 'play';
+    slots = [];
+    for (var i = 0; i < SLOTS.length; i++) {
+      slots.push({ x: SLOTS[i].x, y: SLOTS[i].y, candy: null });
+    }
+    shots = [];
+    // Original elf hardness: 2 elves starting, up to 4
+    elves = [
+      { x: 4, y: 74, dir: 1, eatCd: 0, stunned: 0 },
+      { x: 115, y: 74, dir: -1, eatCd: 0, stunned: 0 }
+    ];
+    particles = [];
+    elfSpawnTimer = 4.0;
+    player.x = 14; player.y = 46; player.tx = 14; player.ty = 46; player.flip = false; player.cd = 0;
+    buddy.x = 98; buddy.y = 46; buddy.tx = 98; buddy.ty = 46; buddy.flip = true; buddy.cd = 45;
+  }
+  resetRound();
+
+  function candyCount() {
+    var n = 0;
+    for (var i = 0; i < slots.length; i++) if (slots[i].candy) n++;
+    return n;
+  }
+
+  function spawnParticles(x, y, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 0.4 + Math.random() * 1.5;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, col: col, life: 16 + Math.floor(Math.random() * 14) });
+    }
+  }
+
+  function fireCandy(shooter, tx, ty, isPlayer) {
+    var sx = shooter.x + (shooter.flip ? 1 : 14);
+    var sy = shooter.y + 6;
+    var dx = tx - sx;
+    var dy = ty - sy;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    shooter.flip = dx < 0;
+    shots.push({
+      x: sx, y: sy,
+      vx: (dx / len) * 2.6,
+      vy: (dy / len) * 2.6,
+      col: CANDY_COLS[Math.floor(Math.random() * CANDY_COLS.length)],
+      life: 65
+    });
+    if (isPlayer) tone(520, 0.08, 'triangle');
+    spawnParticles(sx, sy, '#55ee77', 3);
+  }
+
+  function fireActive(tx, ty) {
+    if (ctrlMode === 'GRN' || ctrlMode === 'BOTH') {
+      if (player.cd <= 0) {
+        player.cd = 10;
+        fireCandy(player, tx, ty, true);
+      }
+    }
+    if (ctrlMode === 'BLU' || ctrlMode === 'BOTH') {
+      if (buddy.cd <= 0 || ctrlMode === 'BLU') {
+        buddy.cd = 10;
+        fireCandy(buddy, tx, ty, true);
+      }
+    }
+  }
+
+  function decorateSlot(hitX, hitY, col) {
+    var best = null, bestD = 99999;
+    for (var i = 0; i < slots.length; i++) {
+      if (slots[i].candy) continue;
+      var dx = slots[i].x - hitX;
+      var dy = slots[i].y - hitY;
+      var d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = slots[i]; }
+    }
+    if (best) {
+      best.candy = col;
+      score++;
+      try { localStorage.setItem('dinoTreeScore', String(score)); } catch (e) {}
+      spawnParticles(best.x, best.y, col, 10);
+      tone(660 + candyCount() * 25, 0.14, 'triangle');
+      if (candyCount() >= GOAL_CANDY) {
+        phase = 'won';
+        tone(784, 0.35, 'sine');
+        spawnParticles(TREE_CX, 44, '#ffdd44', 24);
+      }
+    }
+  }
+
+  function handlePointer(px, py, isDown) {
+    unlockAudio();
+    if (isDown && px >= 2 && px <= 28 && py >= 2 && py <= 11) {
+      window.location.href = 'index.html';
+      return;
+    }
+    if (isDown && px >= 65 && px <= 83 && py >= 2 && py <= 11) {
+      musicOn = !musicOn;
+      return;
+    }
+    if (isDown && px >= 85 && px <= 104 && py >= 2 && py <= 11) {
+      ctrlMode = ctrlMode === 'BOTH' ? 'GRN' : (ctrlMode === 'GRN' ? 'BLU' : 'BOTH');
+      tone(440, 0.08, 'triangle');
+      return;
+    }
+
+    if (phase === 'won' && isDown) {
+      if (px >= 34 && px <= 94 && py >= 74 && py <= 90) {
+        resetRound();
+      }
+      return;
+    }
+
+    if (phase === 'play') {
+      // SHOOT! button
+      if (isDown && px >= 30 && px <= 63 && py >= 2 && py <= 11) {
+        fireActive(TREE_CX + (Math.random() * 14 - 7), 46 + (Math.random() * 18 - 9));
+        return;
+      }
+
+      // Tap directly on Green or Blue dino to select that dino!
+      if (isDown && px >= player.x - 3 && px <= player.x + 19 && py >= player.y - 3 && py <= player.y + 15) {
+        ctrlMode = ctrlMode === 'GRN' ? 'BOTH' : 'GRN';
+        tone(540, 0.08, 'triangle');
+        return;
+      }
+      if (isDown && px >= buddy.x - 3 && px <= buddy.x + 19 && py >= buddy.y - 3 && py <= buddy.y + 15) {
+        ctrlMode = ctrlMode === 'BLU' ? 'BOTH' : 'BLU';
+        tone(600, 0.08, 'triangle');
+        return;
+      }
+
+      // Tap an elf to boop them back with candy!
+      if (isDown) {
+        for (var i = 0; i < elves.length; i++) {
+          var el = elves[i];
+          if (px >= el.x - 6 && px <= el.x + 15 && py >= el.y - 6 && py <= el.y + 14) {
+            fireActive(el.x + 4, el.y + 4);
+            return;
+          }
+        }
+      }
+
+      // Tap near the main Christmas tree to shoot candy at it!
+      if (isDown && px >= 44 && px <= 84 && py >= 18 && py <= 74) {
+        fireActive(px, py);
+        return;
+      }
+
+      // Fly selected dino(s) anywhere in the sky!
+      var targetY = Math.max(14, Math.min(GROUND - 12, py - 6));
+      if (ctrlMode === 'GRN') {
+        player.tx = Math.max(2, Math.min(COLS - 18, px - 8));
+        player.ty = targetY;
+        player.flip = player.tx < player.x - 1;
+      } else if (ctrlMode === 'BLU') {
+        buddy.tx = Math.max(2, Math.min(COLS - 18, px - 8));
+        buddy.ty = targetY;
+        buddy.flip = buddy.tx < buddy.x - 1;
+      } else {
+        // BOTH: fly left/right dinos nicely around the tap point
+        if (px < TREE_CX) {
+          player.tx = Math.max(2, Math.min(COLS - 18, px - 8));
+          player.ty = targetY;
+          player.flip = player.tx < player.x - 1;
+        } else {
+          buddy.tx = Math.max(2, Math.min(COLS - 18, px - 8));
+          buddy.ty = targetY;
+          buddy.flip = buddy.tx < buddy.x - 1;
+        }
+      }
+    }
+  }
+
+  function getPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var cx = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    var cy = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return { x: (cx - rect.left) / scale, y: (cy - rect.top) / scale };
+  }
+
+  var dragging = false;
+  canvas.addEventListener('touchstart', function (e) { e.preventDefault(); dragging = true; var p = getPos(e); handlePointer(p.x, p.y, true); }, false);
+  canvas.addEventListener('touchmove', function (e) { e.preventDefault(); if (dragging) { var p = getPos(e); handlePointer(p.x, p.y, false); } }, false);
+  canvas.addEventListener('touchend', function (e) { e.preventDefault(); dragging = false; }, false);
+  canvas.addEventListener('mousedown', function (e) { dragging = true; var p = getPos(e); handlePointer(p.x, p.y, true); }, false);
+  canvas.addEventListener('mousemove', function (e) { if (dragging) { var p = getPos(e); handlePointer(p.x, p.y, false); } }, false);
+  canvas.addEventListener('mouseup', function () { dragging = false; }, false);
+
+  function update(dt) {
+    t += dt;
+    stepMusic(dt);
+    if (player.cd > 0) player.cd--;
+    if (buddy.cd > 0) buddy.cd--;
+
+    for (var s = 0; s < snow.length; s++) {
+      snow[s].y += snow[s].sp;
+      snow[s].x += Math.sin(t * 2 + s) * 0.08;
+      if (snow[s].y >= GROUND) { snow[s].y = 12; snow[s].x = Math.random() * COLS; }
+    }
+
+    if (phase === 'play') {
+      player.x += (player.tx - player.x) * 0.14;
+      player.y += (player.ty - player.y) * 0.14;
+
+      if (ctrlMode === 'BLU' || ctrlMode === 'BOTH') {
+        buddy.x += (buddy.tx - buddy.x) * 0.14;
+        buddy.y += (buddy.ty - buddy.y) * 0.14;
+      } else {
+        // Gentle auto-fly helper when only controlling Green
+        buddy.x += buddy.vx;
+        buddy.y = 42 + Math.sin(t * 1.5) * 14;
+        if (buddy.x < 82 || buddy.x > 110) buddy.vx = -buddy.vx;
+        buddy.flip = buddy.x > TREE_CX;
+        if (buddy.cd <= 0) {
+          buddy.cd = 90;
+          fireCandy(buddy, TREE_CX + (Math.random() * 12 - 6), 46 + (Math.random() * 16 - 8), false);
+        }
+      }
+
+      // Up to 4 elves
+      elfSpawnTimer -= dt;
+      if (elfSpawnTimer <= 0 && elves.length < 4) {
+        var fromLeft = Math.random() < 0.5;
+        elves.push({ x: fromLeft ? 2 : 118, y: 74, dir: fromLeft ? 1 : -1, eatCd: 0, stunned: 0 });
+        elfSpawnTimer = 10;
+      }
+
+      // Candy shots
+      for (var i = shots.length - 1; i >= 0; i--) {
+        var sh = shots[i];
+        sh.x += sh.vx;
+        sh.y += sh.vy;
+        sh.life--;
+
+        var hitElf = false;
+        for (var e = 0; e < elves.length; e++) {
+          var el = elves[e];
+          if (sh.x >= el.x - 1 && sh.x <= el.x + 10 && sh.y >= el.y - 1 && sh.y <= el.y + 9) {
+            el.stunned = 40;
+            el.x += (el.x < TREE_CX ? -18 : 18);
+            el.x = Math.max(2, Math.min(COLS - 11, el.x));
+            spawnParticles(el.x + 4, el.y + 4, '#ffdd44', 8);
+            tone(320, 0.1, 'square');
+            hitElf = true;
+            break;
+          }
+        }
+        if (hitElf) { shots.splice(i, 1); continue; }
+
+        if (sh.x >= 47 && sh.x <= 81 && sh.y >= 26 && sh.y <= 72) {
+          decorateSlot(sh.x, sh.y, sh.col);
+          shots.splice(i, 1);
+          continue;
+        }
+
+        if (sh.life <= 0 || sh.x < 0 || sh.x > COLS || sh.y < 10 || sh.y > ROWS) {
+          shots.splice(i, 1);
+        }
+      }
+
+      // Original elf speed and bite rate
+      for (var e = 0; e < elves.length; e++) {
+        var el = elves[e];
+        if (el.stunned > 0) { el.stunned--; continue; }
+        var targetX = el.x < TREE_CX ? 45 : 74;
+        var dx = targetX - el.x;
+        if (Math.abs(dx) > 1.5) {
+          el.x += (dx > 0 ? 1 : -1) * 0.24;
+        } else {
+          el.eatCd--;
+          if (el.eatCd <= 0) {
+            el.eatCd = 75;
+            for (var k = slots.length - 1; k >= 0; k--) {
+              if (slots[k].candy) {
+                spawnParticles(slots[k].x, slots[k].y, '#ff4444', 8);
+                slots[k].candy = null;
+                tone(190, 0.14, 'sawtooth');
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    for (var p = particles.length - 1; p >= 0; p--) {
+      particles[p].x += particles[p].vx;
+      particles[p].y += particles[p].vy;
+      particles[p].life--;
+      if (particles[p].life <= 0) particles.splice(p, 1);
+    }
+  }
+
+  function drawMainTree() {
+    ctx.fillStyle = '#663a1e';
+    ctx.fillRect(TREE_CX - 4, 71, 8, 11);
+
+    var tiers = [
+      { top: 23, h: 16, half: 10 },
+      { top: 34, h: 19, half: 15 },
+      { top: 47, h: 25, half: 20 }
+    ];
+    for (var i = 0; i < tiers.length; i++) {
+      var tr = tiers[i];
+      for (var y = 0; y < tr.h; y++) {
+        var w = Math.max(2, Math.round((y / tr.h) * tr.half * 2));
+        ctx.fillStyle = (y % 4 === 0) ? '#28a84a' : '#1b7a34';
+        ctx.fillRect(TREE_CX - Math.floor(w / 2), tr.top + y, w, 1);
+      }
+    }
+
+    var starCol = (phase === 'won' && Math.floor(t * 8) % 2 === 0) ? '#ffffff' : '#ffe14d';
+    ctx.fillStyle = starCol;
+    ctx.fillRect(TREE_CX - 1, TREE_TOP - 3, 2, 6);
+    ctx.fillRect(TREE_CX - 3, TREE_TOP - 1, 6, 2);
+
+    for (var s = 0; s < slots.length; s++) {
+      var sl = slots[s];
+      if (sl.candy) {
+        ctx.fillStyle = sl.candy;
+        ctx.fillRect(sl.x - 2, sl.y - 1, 4, 3);
+        ctx.fillRect(sl.x - 1, sl.y - 2, 2, 5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sl.x - 1, sl.y - 1, 1, 1);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(sl.x, sl.y, 1, 1);
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0c1c36';
+    ctx.fillRect(0, 0, COLS, ROWS);
+
+    ctx.fillStyle = '#dceeff';
+    ctx.fillRect(0, GROUND, COLS, ROWS - GROUND);
+    ctx.fillStyle = '#b4d2f0';
+    ctx.fillRect(0, GROUND, COLS, 2);
+
+    ctx.fillStyle = '#ffffff';
+    for (var s = 0; s < snow.length; s++) {
+      ctx.fillRect(Math.round(snow[s].x), Math.round(snow[s].y), 1, 1);
+    }
+
+    drawMainTree();
+
+    var flap = Math.floor(t * 10) % 2 === 0;
+    var pBob = Math.sin(t * 3) * 1.2;
+    var bBob = Math.sin(t * 3 + 2) * 1.2;
+    drawSprite(flap ? DINO_UP : DINO_DN, DINO_BUDDY_PAL, buddy.x, buddy.y + bBob, buddy.flip);
+    drawSprite(flap ? DINO_UP : DINO_DN, DINO_PLAYER_PAL, player.x, player.y + pBob, player.flip);
+
+    // Selection indicator above active dino(s)
+    if (phase === 'play') {
+      if (ctrlMode === 'GRN' || ctrlMode === 'BOTH') {
+        ctx.fillStyle = '#55ee77';
+        ctx.fillRect(Math.round(player.x + 7), Math.round(player.y + pBob) - 3, 2, 2);
+      }
+      if (ctrlMode === 'BLU' || ctrlMode === 'BOTH') {
+        ctx.fillStyle = '#55ddff';
+        ctx.fillRect(Math.round(buddy.x + 7), Math.round(buddy.y + bBob) - 3, 2, 2);
+      }
+    }
+
+    for (var e = 0; e < elves.length; e++) {
+      var el = elves[e];
+      drawSprite(ELF, ELF_PAL, el.x, el.y, false);
+      if (el.eatCd > 125 && el.stunned === 0) {
+        drawText('YUM!', Math.round(el.x + 4), Math.round(el.y - 6), '#ff8888', 'center');
+      }
+    }
+
+    for (var i = 0; i < shots.length; i++) {
+      ctx.fillStyle = shots[i].col;
+      ctx.fillRect(Math.round(shots[i].x) - 1, Math.round(shots[i].y) - 1, 3, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(shots[i].x), Math.round(shots[i].y), 1, 1);
+    }
+
+    for (var p = 0; p < particles.length; p++) {
+      ctx.fillStyle = particles[p].col;
+      ctx.fillRect(Math.round(particles[p].x), Math.round(particles[p].y), 1, 1);
+    }
+
+    // Top HUD
+    ctx.fillStyle = '#140c22';
+    ctx.fillRect(2, 2, 26, 9);
+    ctx.fillStyle = '#ffe14d';
+    ctx.fillRect(2, 2, 26, 1);
+    ctx.fillRect(2, 10, 26, 1);
+    drawText('GAMES', 15, 4, '#ffe14d', 'center');
+
+    if (phase === 'play') {
+      ctx.fillStyle = '#144422';
+      ctx.fillRect(30, 2, 33, 9);
+      ctx.fillStyle = '#55ee77';
+      ctx.fillRect(30, 2, 33, 1);
+      ctx.fillRect(30, 10, 33, 1);
+      drawText('SHOOT!', 46, 4, '#ffffff', 'center');
+      drawText('FLY & TAP TREE', 64, 88, '#1b3858', 'center');
+    }
+
+    ctx.fillStyle = musicOn ? '#2d1842' : '#222230';
+    ctx.fillRect(65, 2, 18, 9);
+    ctx.fillStyle = musicOn ? '#ff5fa8' : '#778899';
+    ctx.fillRect(65, 2, 18, 1);
+    ctx.fillRect(65, 10, 18, 1);
+    drawText(musicOn ? 'MUS' : 'OFF', 74, 4, '#ffffff', 'center');
+
+    ctx.fillStyle = '#183048';
+    ctx.fillRect(85, 2, 19, 9);
+    ctx.fillStyle = '#44eeff';
+    ctx.fillRect(85, 2, 19, 1);
+    ctx.fillRect(85, 10, 19, 1);
+    drawText(ctrlMode === 'BOTH' ? 'ALL' : ctrlMode, 94, 4, '#ffffff', 'center');
+
+    drawText(candyCount() + '/' + GOAL_CANDY, 126, 4, '#ffdd44', 'right');
+
+    if (phase === 'won') {
+      drawText('MERRY XMAS!', 64, 15, '#ffe14d', 'center');
+      ctx.fillStyle = '#1b6688';
+      ctx.fillRect(34, 74, 60, 16);
+      ctx.strokeStyle = '#66eeff';
+      ctx.strokeRect(34.5, 74.5, 59, 15);
+      drawText('PLAY AGAIN', 64, 80, '#ffffff', 'center');
+    }
+  }
+
+  var last = 0;
+  function loop(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    update(dt);
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

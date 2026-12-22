@@ -1,0 +1,9 @@
+Package: com.whiting.kidchess
+Name: KidChess
+Depends: firmware (>= 9.0)
+Version: 1.1.0
+Architecture: iphoneos-arm
+Description: Kid-friendly Lichess iPad app with puzzles, learning, bots, safe online play, no chat, local Wi-Fi, post-game review, and 1-hour daily limit.
+Maintainer: Dan Whiting
+Author: Dan Whiting
+Section: Games

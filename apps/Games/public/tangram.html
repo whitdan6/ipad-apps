@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tangram Puzzle</title>
+<!--
+Tangram Puzzle
+Copyright (c) 2015-2026 Ionică Bizău
+MIT License. https://github.com/IonicaBizau/tangram
+
+Adapted for Games.app (iOS 9 UIWebView): the seven classic pieces and
+colors are the same, drawn with plain SVG. SVG.js, SweetAlert, Caius,
+and Octicons are not loaded (they came from a CDN). Drag with a finger.
+The first piece starts selected. Tap a piece to turn it left. TURN turns
+the selected piece right (the old right-click). FLIP mirrors it (the old
+Ctrl+click). The original game does not check whether a picture is finished.
+-->
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #102028; overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  }
+  #board { display: block; background: #16303a; touch-action: none; }
+  #back {
+    position: absolute; top: 8px; left: 8px; z-index: 6;
+    font: bold 20px Courier, monospace; color: #ffe14d;
+    background: #140c22; border: 3px solid #ffe14d; padding: 8px 12px;
+    text-decoration: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  #hint {
+    position: absolute; top: 16px; left: 118px; right: 8px; z-index: 4;
+    text-align: center; color: #d7fff4;
+    font: bold 16px Courier, monospace; pointer-events: none;
+  }
+  #pad {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+    height: 84px; background: #0c181e;
+    text-align: center; padding-top: 8px;
+  }
+  #pad button {
+    -webkit-appearance: none; appearance: none;
+    width: 28%; height: 64px; margin: 0 1.5%;
+    font: bold 20px Courier, monospace; color: #ffe14d;
+    background: #140c22; border: 3px solid #ffe14d; border-radius: 8px;
+  }
+</style>
+</head>
+<body>
+<a id="back" href="index.html">GAMES</a>
+<div id="hint">Drag pieces. Tap a piece to turn it.</div>
+<svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="pad">
+  <button type="button" id="turn">TURN</button>
+  <button type="button" id="flip">FLIP</button>
+  <button type="button" id="reset">RESET</button>
+</div>
+<script>
+(function () {
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('board');
+  var padH = 84;
+  var svgW = window.innerWidth || 768;
+  var svgH = (window.innerHeight || 1024) - padH;
+  if (svgH < 200) svgH = 200;
+  svg.style.width = svgW + 'px';
+  svg.style.height = svgH + 'px';
+  svg.setAttribute('width', svgW);
+  svg.setAttribute('height', svgH);
+  svg.setAttribute('viewBox', '0 0 ' + svgW + ' ' + svgH);
+
+  var size = Math.min(svgW, svgH) * 0.5;
+  if (size > 420) size = 420;
+  if (size < 160) size = 160;
+  var originX = Math.round((svgW - size) / 2);
+  var originY = 64;
+  var half = size / 2;
+  var quart = half / 2;
+  var q3 = quart * 3;
+
+  var specs = [
+    { color: '#e74c3c', pts: [[0, 0], [half, half], [size, 0]] },
+    { color: '#e67e22', pts: [[0, 0], [half, half], [0, size]] },
+    { color: '#f1c40f', pts: [[size, size], [half, size], [size, half]] },
+    { color: '#2ecc71', pts: [[size, 0], [q3, quart], [size, half]] },
+    { color: '#3498db', pts: [[half, half], [quart, q3], [q3, q3]] },
+    { color: '#9b59b6', pts: [[half, half], [q3, q3], [size, half], [q3, quart]] },
+    { color: '#34495e', pts: [[0, size], [quart, q3], [q3, q3], [half, size]] }
+  ];
+
+  var guide = document.createElementNS(SVGNS, 'rect');
+  guide.setAttribute('x', originX);
+  guide.setAttribute('y', originY);
+  guide.setAttribute('width', size);
+  guide.setAttribute('height', size);
+  guide.setAttribute('fill', 'none');
+  guide.setAttribute('stroke', '#3d6d78');
+  guide.setAttribute('stroke-width', '3');
+  guide.setAttribute('stroke-dasharray', '8 6');
+  svg.appendChild(guide);
+
+  var pieces = [];
+  var selected = null;
+  var drag = null;
+  var mouseDown = false;
+  var ignoreMouse = false;
+
+  function centroid(pts) {
+    var i, x = 0, y = 0;
+    for (i = 0; i < pts.length; i++) {
+      x += pts[i][0];
+      y += pts[i][1];
+    }
+    return { x: x / pts.length, y: y / pts.length };
+  }
+
+  function paint(piece) {
+    piece.g.setAttribute('transform',
+      'translate(' + piece.x + ',' + piece.y + ') rotate(' + piece.rot + ') scale(' + piece.flip + ',1)');
+    piece.poly.setAttribute('stroke', piece === selected ? '#ffffff' : '#102028');
+    piece.poly.setAttribute('stroke-width', piece === selected ? '4' : '1');
+  }
+
+  function select(piece) {
+    selected = piece;
+    var i;
+    for (i = 0; i < pieces.length; i++) paint(pieces[i]);
+  }
+
+  function toSvg(clientX, clientY) {
+    var rect = svg.getBoundingClientRect();
+    var w = rect.width || svgW;
+    var h = rect.height || svgH;
+    return {
+      x: (clientX - rect.left) * (svgW / w),
+      y: (clientY - rect.top) * (svgH / h)
+    };
+  }
+
+  function startDrag(piece, clientX, clientY) {
+    var p = toSvg(clientX, clientY);
+    drag = {
+      piece: piece,
+      x: p.x,
+      y: p.y,
+      ox: piece.x,
+      oy: piece.y,
+      moved: false
+    };
+    select(piece);
+    svg.appendChild(piece.g);
+  }
+
+  function moveDrag(clientX, clientY) {
+    var p, dx, dy;
+    if (!drag) return;
+    p = toSvg(clientX, clientY);
+    dx = p.x - drag.x;
+    dy = p.y - drag.y;
+    if (dx * dx + dy * dy > 81) drag.moved = true;
+    drag.piece.x = drag.ox + dx;
+    drag.piece.y = drag.oy + dy;
+    paint(drag.piece);
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    if (!drag.moved) {
+      drag.piece.rot = drag.piece.rot - 45;
+      if (drag.piece.rot < 0) drag.piece.rot = drag.piece.rot + 360;
+      paint(drag.piece);
+    }
+    drag = null;
+    mouseDown = false;
+  }
+
+  var s;
+  for (s = 0; s < specs.length; s++) {
+    (function (spec) {
+      var c = centroid(spec.pts);
+      var local = [];
+      var i;
+      for (i = 0; i < spec.pts.length; i++) {
+        local.push([spec.pts[i][0] - c.x, spec.pts[i][1] - c.y]);
+      }
+      var piece = {
+        x: originX + c.x,
+        y: originY + c.y,
+        rot: 0,
+        flip: 1,
+        color: spec.color
+      };
+      piece.homeX = piece.x;
+      piece.homeY = piece.y;
+      var g = document.createElementNS(SVGNS, 'g');
+      var poly = document.createElementNS(SVGNS, 'polygon');
+      var parts = [];
+      for (i = 0; i < local.length; i++) {
+        parts.push(local[i][0] + ',' + local[i][1]);
+      }
+      poly.setAttribute('points', parts.join(' '));
+      poly.setAttribute('fill', spec.color);
+      poly.setAttribute('stroke-linejoin', 'round');
+      g.appendChild(poly);
+      svg.appendChild(g);
+      piece.g = g;
+      piece.poly = poly;
+      pieces.push(piece);
+      paint(piece);
+
+      poly.addEventListener('touchstart', function (e) {
+        e.preventDefault();
+        ignoreMouse = true;
+        window.setTimeout(function () { ignoreMouse = false; }, 800);
+        if (e.touches && e.touches[0]) {
+          startDrag(piece, e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, false);
+      poly.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        if (ignoreMouse) return;
+        mouseDown = true;
+        startDrag(piece, e.clientX, e.clientY);
+      }, false);
+    })(specs[s]);
+  }
+  if (pieces[0]) select(pieces[0]);
+
+  document.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    if (!drag || !e.touches || !e.touches[0]) return;
+    moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, false);
+  document.addEventListener('touchend', function (e) {
+    var tag = e.target && e.target.tagName;
+    if (tag === 'A' || tag === 'BUTTON') return;
+    e.preventDefault();
+    endDrag();
+  }, false);
+  document.addEventListener('mousemove', function (e) {
+    if (ignoreMouse || !mouseDown) return;
+    if (e && e.preventDefault) e.preventDefault();
+    moveDrag(e.clientX, e.clientY);
+  }, false);
+  document.addEventListener('mouseup', function (e) {
+    if (ignoreMouse) return;
+    var tag = e.target && e.target.tagName;
+    if (tag === 'A' || tag === 'BUTTON') return;
+    if (e && e.preventDefault) e.preventDefault();
+    endDrag();
+  }, false);
+
+  function turnSelected() {
+    if (!selected) return;
+    selected.rot = selected.rot + 45;
+    if (selected.rot >= 360) selected.rot = selected.rot - 360;
+    paint(selected);
+  }
+  function flipSelected() {
+    if (!selected) return;
+    selected.flip = selected.flip === 1 ? -1 : 1;
+    paint(selected);
+  }
+  function resetPieces() {
+    var i;
+    drag = null;
+    for (i = 0; i < pieces.length; i++) {
+      pieces[i].x = pieces[i].homeX;
+      pieces[i].y = pieces[i].homeY;
+      pieces[i].rot = 0;
+      pieces[i].flip = 1;
+      paint(pieces[i]);
+    }
+  }
+
+  function bindTap(id, fn) {
+    var el = document.getElementById(id);
+    var last = 0;
+    function go(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      var now = Date.now();
+      if (now - last < 350) return;
+      last = now;
+      fn();
+    }
+    el.addEventListener('touchstart', function (e) { e.preventDefault(); }, false);
+    el.addEventListener('touchend', go, false);
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); }, false);
+    el.addEventListener('click', go, false);
+  }
+  bindTap('turn', turnSelected);
+  bindTap('flip', flipSelected);
+  bindTap('reset', resetPieces);
+})();
+</script>
+</body>
+</html>
