@@ -2,6 +2,7 @@ var http = require('http');
 var fs = require('fs');
 var os = require('os');
 var path = require('path');
+var child = require('child_process');
 var E = require('./web/engine.js');
 
 var PORT = process.env.PORT || 8085;
@@ -11,6 +12,19 @@ var MIME = {
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8'
 };
+
+function makeQrPng(text) {
+  var src = path.join(__dirname, 'tools', 'make_qr_png.m');
+  var bin = path.join(__dirname, 'tools', 'make_qr_png');
+  try {
+    if (!fs.existsSync(bin) || fs.statSync(bin).mtime < fs.statSync(src).mtime) {
+      child.execFileSync('clang', ['-fobjc-arc', '-framework', 'Foundation', '-framework', 'AppKit', '-framework', 'CoreImage', '-framework', 'CoreGraphics', '-o', bin, src]);
+    }
+    return child.execFileSync(bin, [text], { encoding: null, maxBuffer: 1024 * 1024 });
+  } catch (e) {
+    return null;
+  }
+}
 
 function getLanIp() {
   var ifaces = os.networkInterfaces();
@@ -42,7 +56,18 @@ var server = http.createServer(function (req, res) {
   }
   var urlPath = req.url.split('?')[0];
   if (req.method === 'GET' && urlPath === '/api/info') {
-    return sendJson(res, 200, { hostIp: getLanIp(), port: PORT });
+    var ip = getLanIp();
+    return sendJson(res, 200, { hostIp: ip, port: PORT, joinUrl: 'http://' + ip + ':' + PORT + '/' });
+  }
+  if (req.method === 'GET' && urlPath === '/api/qr.png') {
+    var q = req.url.split('?')[1] || '';
+    var cm = q.match(/code=([A-Za-z0-9]{4})/);
+    var join = 'http://' + getLanIp() + ':' + PORT + '/';
+    if (cm) join += '?code=' + cm[1].toUpperCase();
+    var png = makeQrPng(join);
+    if (!png) { res.writeHead(500); return res.end('QR unavailable'); }
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' });
+    return res.end(png);
   }
   if (req.method === 'GET' && urlPath === '/api/rooms') {
     return sendJson(res, 200, { ok: true, rooms: E.listRooms() });

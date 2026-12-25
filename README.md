@@ -42,7 +42,7 @@ Several games and learning apps include a parent PIN and a daily time limit. A p
 
 | Tool | What it does |
 |------|----------------|
-| [iPad App Pusher](mac-tools/iPad%20App%20Pusher/) | Mac window and command-line tool that installs built `.deb` files over SSH, one iPad at a time |
+| [iPad App Pusher](mac-tools/iPad%20App%20Pusher/) | Mac window and command-line tool that installs built `.deb` files over SSH, up to 4 iPads at a time |
 | [app-creator](app-creator/) | Scaffolds a new native app or HTML5 game, checks the iOS 9 build rules, and can deploy a package |
 | [lockdown](lockdown/) | Restrictions profile and `profiletool` helper by [@TimWhiting](https://github.com/TimWhiting) that whitelist chosen apps and hide the rest of the home screen |
 | [flutter-ios9](flutter-ios9/) | Prototype work to run a Flutter build of Whiting Games on this iPad |

@@ -319,6 +319,13 @@ Level::load(const std::string& filename)
 
       hor_autoscroll_speed = 0;
       reader.read_float("hor_autoscroll_speed",  &hor_autoscroll_speed);
+
+      /* Classic 0.1.3 levels ship with back scrolling off, which locks
+         Tux to the left edge once the camera has moved. Let the player
+         walk back through ordinary levels. Auto-scroll levels stay
+         one-way. */
+      if (hor_autoscroll_speed == 0)
+        back_scrolling = true;
       
       bkgd_speed = 50;
       reader.read_int("bkgd_speed",  &bkgd_speed);

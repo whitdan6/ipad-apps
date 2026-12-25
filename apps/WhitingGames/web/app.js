@@ -8,10 +8,35 @@
   var rootEl = document.getElementById('app');
 
   var isHttpOrigin = (window.location.protocol === 'http:' || window.location.protocol === 'https:');
-  var defaultHostUrl = isHttpOrigin ? (window.location.protocol + '//' + window.location.host) : 'http://localhost:8085';
+  var isNativeApp = !isHttpOrigin || /(?:\?|&)native=1(?:&|$)/.test(window.location.search || '');
+  var defaultHostUrl = isHttpOrigin ? (window.location.protocol + '//' + window.location.host) : 'http://127.0.0.1:8085';
+
+  function readQueryCode() {
+    var q = window.location.search || '';
+    var m = q.match(/[?&]code=([A-Za-z0-9]{4})/i);
+    return m ? m[1].toUpperCase() : '';
+  }
+
+  function applyViewport() {
+    var meta = document.querySelector('meta[name="viewport"]');
+    var w = window.__wgNativeWidth || window.innerWidth || document.documentElement.clientWidth || 768;
+    var h = window.__wgNativeHeight || window.innerHeight || document.documentElement.clientHeight || 0;
+    if (meta) {
+      meta.setAttribute('content', 'width=' + w + ', initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
+    }
+    if (document.documentElement) {
+      document.documentElement.style.width = '100%';
+      document.documentElement.className = (h && w > h) ? 'wg-landscape' : 'wg-portrait';
+    }
+    if (document.body) {
+      document.body.style.width = '100%';
+    }
+  }
+
+  window.__wgApplyViewport = applyViewport;
 
   var state = {
-    mode: isHttpOrigin ? 'host' : 'solo',
+    mode: isNativeApp ? 'solo' : 'join',
     selectedGame: 'Flylo',
     botCount: 2,
     localPlayers: [
@@ -25,8 +50,8 @@
     myPlayerName: loadPlayerName(),
     hostUrl: defaultHostUrl,
     localSubnetPrefix: '',
-    joinIpInput: loadSavedHostIp(),
-    joinCodeInput: '',
+    joinIpInput: isNativeApp ? loadSavedHostIp() : window.location.host,
+    joinCodeInput: isNativeApp ? '' : readQueryCode(),
     hostInfo: null,
     discoveredHosts: [],
     remoteRooms: [],
@@ -63,6 +88,37 @@
     if (document.body) {
       document.body.className = (state.theme === 'light') ? 'light' : '';
     }
+  }
+
+  function apiOrigin() {
+    if (isHttpOrigin) return window.location.protocol + '//' + window.location.host;
+    return 'http://127.0.0.1:8085';
+  }
+
+  function joinPageUrl() {
+    var ip = (state.hostInfo && state.hostInfo.hostIp) ? state.hostInfo.hostIp : '';
+    var port = (state.hostInfo && state.hostInfo.port) ? state.hostInfo.port : 8085;
+    var url = ip ? ('http://' + ip + ':' + port + '/') : (apiOrigin() + '/');
+    if (state.room && state.room.lobby && state.room.lobby.code) {
+      url += '?code=' + encodeURIComponent(state.room.lobby.code);
+    }
+    return url;
+  }
+
+  function renderJoinCard() {
+    var url = joinPageUrl();
+    var qr = apiOrigin() + '/api/qr.png';
+    if (state.room && state.room.lobby && state.room.lobby.code) {
+      qr += '?code=' + encodeURIComponent(state.room.lobby.code);
+    }
+    var html = '<div class="join-card">';
+    html += '<img class="join-qr" src="' + esc(qr) + '" width="112" height="112" alt="Scan to join">';
+    html += '<div class="join-copy">';
+    html += '<p class="join-kicker">PHONES &amp; COMPUTERS — SCAN QR OR OPEN:</p>';
+    html += '<p class="join-url">' + esc(url) + '</p>';
+    html += '<p class="join-help">Same Wi-Fi or Hotspot. iPads can also use Join Wi-Fi in this app.</p>';
+    html += '</div></div>';
+    return html;
   }
 
   function loadOrCreatePlayerId() {
@@ -508,6 +564,7 @@
 
   function render() {
     window.__wgGameInProgress = Boolean(state.room && state.room.lobby && state.room.lobby.gameStatus === 'started' && !isRoundOverForState(state.room.state));
+    applyViewport();
     applyTheme();
     var html = '<div class="shell">';
     var modeLabel = state.mode === 'solo' ? 'vs. Computer (Offline)' : (state.mode === 'offline' ? 'Pass & Play (Offline)' : (state.mode === 'host' ? 'Wi-Fi Host' : 'Wi-Fi Client'));
@@ -542,14 +599,17 @@
   }
 
   function renderHome() {
-    var html = '<div class="mode-tabs">';
-    html += '<button class="' + (state.mode === 'solo' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="solo">vs. Computer</button>';
-    html += '<button class="' + (state.mode === 'offline' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="offline">Pass &amp; Play</button>';
-    html += '<button class="' + (state.mode === 'host' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="host">Host Wi-Fi</button>';
-    html += '<button class="' + (state.mode === 'join' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="join">Join Wi-Fi</button></div>';
+    var html = '';
+    if (isNativeApp) {
+      html += '<div class="mode-tabs">';
+      html += '<button class="' + (state.mode === 'solo' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="solo">vs. Computer</button>';
+      html += '<button class="' + (state.mode === 'offline' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="offline">Pass &amp; Play</button>';
+      html += '<button class="' + (state.mode === 'host' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="host">Host Wi-Fi</button>';
+      html += '<button class="' + (state.mode === 'join' ? '' : 'btn-secondary') + '" data-action="set-mode" data-mode="join">Join Wi-Fi</button></div>';
+    }
 
-    if (state.mode === 'host' && state.hostInfo) {
-      html += '<div class="info-banner">Wi-Fi Server Running: <strong>http://' + esc(state.hostInfo.hostIp) + ':' + esc(state.hostInfo.port) + '</strong> (Auto-broadcasting to nearby iPads!)</div>';
+    if (state.mode === 'host') {
+      html += renderJoinCard();
     }
 
     if (state.mode === 'solo' || state.mode === 'offline' || state.mode === 'host') {
@@ -594,6 +654,9 @@
       html += '<input type="text" id="wifi-name-input" value="' + esc(state.myPlayerName) + '" placeholder="Your name">';
       html += '<button class="btn-success" data-action="create-wifi">Host ' + esc(state.selectedGame) + ' Room</button></div></div>';
     } else {
+      if (!isNativeApp) {
+        html += '<div class="info-banner">You are joining this iPad. Enter your name, then join the room.</div>';
+      }
       html += '<div class="panel"><h2>Your Name</h2><div class="row-inline">';
       html += '<input type="text" id="wifi-name-input" value="' + esc(state.myPlayerName) + '" placeholder="Your name"></div></div>';
 
@@ -637,8 +700,9 @@
     var lobby = state.room.lobby;
     var isHost = (lobby.adminId === state.myPlayerId);
     var html = '';
-    if (state.mode === 'host' && state.hostInfo) {
-      html += '<div class="info-banner">Broadcasting on Wi-Fi! Other iPads will see this room automatically under <strong>Join Wi-Fi Host</strong> (or connect to <strong>' + esc(state.hostInfo.hostIp) + '</strong>, code <strong>' + esc(lobby.code) + '</strong>).</div>';
+    if (state.mode === 'host') {
+      html += renderJoinCard();
+      html += '<div class="info-banner">Room code <strong>' + esc(lobby.code) + '</strong>. Phones and computers scan the QR or open the address above. Other iPads can use Join Wi-Fi.</div>';
     }
     html += '<div class="panel"><h2>' + esc(lobby.gameType) + ' Lobby · Code: <span class="pill pill-accent">' + esc(lobby.code) + '</span></h2><div style="margin:10px 0;">';
     var i, p;
@@ -767,6 +831,18 @@
     }
   }
 
+  if (window.addEventListener) {
+    window.addEventListener('resize', applyViewport, false);
+    window.addEventListener('orientationchange', function () {
+      window.setTimeout(applyViewport, 250);
+    }, false);
+  } else if (window.attachEvent) {
+    window.attachEvent('onresize', applyViewport);
+  }
+
   fetchHostInfo();
+  if (!isNativeApp) {
+    fetchRemoteRooms();
+  }
   render();
 })();

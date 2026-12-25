@@ -5,7 +5,7 @@
 Port of all 4 games from `games-ts-main` (**Flylo**, **Flixx**, **Fireworks**, **Glum**) built for iOS 9.3.5 (`armv7`, 512 MB RAM, ES5 WebKit) with:
 
 - **Pass & Play (Offline):** Play all 4 games on one iPad with zero internet. Includes a privacy handoff screen between turns for hidden-hand games (**Fireworks** and **Glum**).
-- **Multi-iPad Local Wi-Fi Hosting:** The iPad app runs an embedded HTTP server on port `8085` (powered by `JavaScriptCore` + `engine.js`). One iPad taps **Host on Wi-Fi**, and other iPads join via the app's **Join Wi-Fi Host** tab or Safari at `http://<host-ip>:8085`.
+- **Multi-iPad Local Wi-Fi Hosting:** The iPad app runs an embedded HTTP server on port `8085` (powered by `JavaScriptCore` + `engine.js`). One iPad taps **Host Wi-Fi**. The host screen shows the join address and a QR code. Other iPads join via **Join Wi-Fi**. Phones and computers scan the QR or open `http://<host-ip>:8085` in a browser and play there. A room QR includes `?code=` so the browser can fill the room code.
 
 ## Key Fixes Included
 - **Fireworks final countdown:** Fixed the bug in `fireworks/logic.ts` where drawing the last card immediately ended the game before other players got their final turn; also added persistent color/number hint badges on your own hidden cards.
@@ -17,12 +17,12 @@ Port of all 4 games from `games-ts-main` (**Flylo**, **Flixx**, **Fireworks**, *
 cd "apps/WhitingGames/ios"
 SDK=/path/to/iPhoneOS14.5.sdk ./build_deb.sh
 ```
-Then copy `build/WhitingGames_1.0.1_iphoneos-arm.deb` to an iPad and install with `dpkg -i`. Version **1.0.1** adds the parental-control bar (time left, Parent settings, +15 Min Today):
+Then copy `build/WhitingGames_1.0.3_iphoneos-arm.deb` to an iPad and install with `dpkg -i`. Current build **1.0.3** keeps the parental-control bar, fits game screens in iPad portrait and landscape, draws the host QR on the host screen, and lets phones and computers join a host by scanning the QR or opening the shown address.
 ```bash
 scp -i ~/.ssh/id_rsa -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa \
-  build/WhitingGames_1.0.1_iphoneos-arm.deb root@<IPAD_IP>:/tmp/
+  build/WhitingGames_1.0.3_iphoneos-arm.deb root@<IPAD_IP>:/tmp/
 ssh -i ~/.ssh/id_rsa -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa \
-  root@<IPAD_IP> "dpkg -i /tmp/WhitingGames_1.0.1_iphoneos-arm.deb && rm /tmp/WhitingGames_1.0.1_iphoneos-arm.deb"
+  root@<IPAD_IP> "dpkg -i /tmp/WhitingGames_1.0.3_iphoneos-arm.deb && rm /tmp/WhitingGames_1.0.3_iphoneos-arm.deb"
 ```
 
 ## Optional: Test/Host from Mac Browser

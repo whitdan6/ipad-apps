@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tarfile
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Optional
@@ -42,42 +44,38 @@ def _candidate_ipads_roots() -> list[Path]:
 
 
 def discover_ipads_root() -> Path:
-    repo_root = HERE.parent.parent if HERE.parent.name == "mac-tools" else HERE.parent
-    for root in [repo_root, *_candidate_ipads_roots()]:
+    for root in _candidate_ipads_roots():
         fleet = root / "app-creator" / "config" / "fleet.json"
         readme = root / "AI_README_FIRST.md"
-        docs_readme = root / "docs" / "AI_README_FIRST.md"
-        if fleet.is_file() or readme.is_file() or docs_readme.is_file() or (root / "apps").is_dir():
+        if fleet.is_file() or readme.is_file():
             return root
-    return repo_root
-
-
-def _first_existing_dir(candidates: list[Path]) -> Path:
-    for path in candidates:
-        if path.is_dir():
-            return path
-    return candidates[0]
+    return HERE.parent
 
 
 IPADS_ROOT = discover_ipads_root()
 FLEET_JSON = IPADS_ROOT / "app-creator" / "config" / "fleet.json"
 LOCAL_README = IPADS_ROOT / "AI_README_FIRST.md"
 WHITELIST_PY = IPADS_ROOT / "app-creator" / "scripts" / "whitelist.py"
-LOCKDOWN_DIR = _first_existing_dir([
-    IPADS_ROOT / "lockdown",
-    IPADS_ROOT / "Apps developed" / "ipad-games" / "lockdown",
-])
+LOCKDOWN_DIR = IPADS_ROOT / "Apps developed" / "ipad-games" / "lockdown"
 PROFILE_PATH = LOCKDOWN_DIR / "kid-ipad.mobileconfig"
 PROFILETOOL_BIN = LOCKDOWN_DIR / "profiletool" / "build" / "profiletool"
 PROFILE_ID = "local.ipad.lockdown.test"
-APPS_ROOT = _first_existing_dir([
-    IPADS_ROOT / "Apps developed",
-    IPADS_ROOT / "apps",
-])
+APPS_ROOT = IPADS_ROOT / "Apps developed"
 DEFAULT_SSH_KEY = Path.home() / ".ssh" / "id_rsa"
 DEFAULT_SSH_USER = "root"
 
 LogFn = Callable[[str], None]
+ProgressFn = Callable[[dict], None]
+
+# First-run guesses only. Real step times replace these as the push proceeds.
+DEFAULT_STEP_SECONDS = {
+    "whitelist": 3.0,
+    "install": 20.0,
+    "uicache": 10.0,
+    "profile": 12.0,
+}
+# Safe on this Mac and the home Wi-Fi: several iPads at once, not the whole fleet.
+PUSH_CONCURRENCY = 4
 
 
 @dataclass
@@ -107,8 +105,328 @@ class DebInfo:
     mtime: float
 
 
+def address_ending(address: str) -> str:
+    """Last part of an iPad address, such as .191. Never returns the full address."""
+    text = (address or "").strip()
+    if "." not in text:
+        return ""
+    last = text.rsplit(".", 1)[-1].strip()
+    if not last or not last.isdigit():
+        return ""
+    return "." + last
+
+
+def device_list_text(label: str, address: str, status: str) -> str:
+    ending = address_ending(address)
+    if ending:
+        return f"{label}  {ending}  —  {status}"
+    return f"{label}  —  {status}"
+
+
+def device_list_suffix(address: str, status: str) -> str:
+    ending = address_ending(address)
+    if ending:
+        return f"  {ending}  —  {status}"
+    return f"  —  {status}"
+
+
 def log_print(message: str) -> None:
     print(message, flush=True)
+
+
+def split_log_message(message: str) -> list[str]:
+    """One display row per physical line. Blank lines are dropped."""
+    rows: list[str] = []
+    for raw in str(message or "").splitlines():
+        line = raw.rstrip()
+        if line:
+            rows.append(line)
+    return rows
+
+
+@dataclass
+class PushStep:
+    kind: str
+    device_label: str
+    app_name: str
+    title: str
+    device_name: str = ""
+
+
+def format_duration(seconds: float) -> str:
+    total = max(0, int(round(float(seconds))))
+    if total < 60:
+        return f"{total} sec"
+    minutes, sec = divmod(total, 60)
+    if minutes < 60:
+        if sec == 0:
+            return f"{minutes} min"
+        return f"{minutes} min {sec} sec"
+    hours, minutes = divmod(minutes, 60)
+    if minutes == 0:
+        return f"{hours} hr"
+    return f"{hours} hr {minutes} min"
+
+
+def plan_push_steps(devices: list[Device], debs: list[DebInfo], whitelist: bool) -> list[PushStep]:
+    """Steps this run will actually do. Each iPad keeps its own step order."""
+    steps: list[PushStep] = []
+    if whitelist and any(deb.bundle_id for deb in debs):
+        steps.append(
+            PushStep(
+                kind="whitelist",
+                device_label="This Mac",
+                app_name="lockdown whitelist",
+                title="Updating Tim's lockdown whitelist",
+                device_name="",
+            )
+        )
+    for device in devices:
+        for deb in debs:
+            app_name = deb.name or deb.path.name
+            steps.append(
+                PushStep(
+                    kind="install",
+                    device_label=device.label,
+                    app_name=app_name,
+                    title=f"Installing {app_name} on {device.label}",
+                    device_name=device.name,
+                )
+            )
+        if debs:
+            steps.append(
+                PushStep(
+                    kind="uicache",
+                    device_label=device.label,
+                    app_name="home screen",
+                    title=f"Refreshing the home screen on {device.label}",
+                    device_name=device.name,
+                )
+            )
+        if whitelist:
+            steps.append(
+                PushStep(
+                    kind="profile",
+                    device_label=device.label,
+                    app_name="lockdown profile",
+                    title=f"Updating the lockdown profile on {device.label}",
+                    device_name=device.name,
+                )
+            )
+    return steps
+
+
+def parallel_makespan(device_seconds: list[float], concurrency: int) -> float:
+    """Time until the last iPad finishes when at most `concurrency` run together."""
+    workers = max(1, int(concurrency))
+    lanes = [0.0] * workers
+    for seconds in sorted((max(0.0, float(item)) for item in device_seconds), reverse=True):
+        index = lanes.index(min(lanes))
+        lanes[index] += seconds
+    return max(lanes) if lanes else 0.0
+
+
+def reachable_selected(fleet: Fleet, devices: list[Device], log: LogFn) -> list[Device]:
+    """Keep selected iPads that answer SSH. Checks run with the same concurrency cap."""
+    if not devices:
+        return []
+    found: dict[str, bool] = {}
+
+    def probe(device: Device) -> tuple[str, bool]:
+        return device.name, check_reachable(fleet, device)
+
+    workers = max(1, min(PUSH_CONCURRENCY, len(devices)))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(probe, device) for device in devices]
+        for future in as_completed(futures):
+            name, up = future.result()
+            found[name] = up
+    kept: list[Device] = []
+    for device in devices:
+        if found.get(device.name):
+            kept.append(device)
+        else:
+            log(f"SKIP {device.label}: offline")
+    return kept
+
+
+class PushEstimate:
+    """Progress and remaining time for one push, refined by real step times."""
+
+    def __init__(
+        self,
+        steps: list[PushStep],
+        now: Optional[float] = None,
+        concurrency: int = PUSH_CONCURRENCY,
+    ) -> None:
+        self.steps = list(steps)
+        self.total = len(self.steps)
+        self.done = 0
+        self.running = True
+        self.finished = False
+        self.ok = True
+        self.error = ""
+        self.concurrency = max(1, int(concurrency))
+        stamp = time.monotonic() if now is None else float(now)
+        self.started_at = stamp
+        self.finished_at: Optional[float] = None
+        self.active: dict[int, float] = {}
+        self.completed: set[int] = set()
+        self.samples: dict[str, list[float]] = {kind: [] for kind in DEFAULT_STEP_SECONDS}
+
+    def expected_seconds(self, kind: str) -> float:
+        samples = list(self.samples.get(kind) or [])
+        if not samples:
+            return float(DEFAULT_STEP_SECONDS.get(kind, 15.0))
+        ordered = sorted(samples)
+        mid = len(ordered) // 2
+        if len(ordered) % 2:
+            return float(ordered[mid])
+        return float(ordered[mid - 1] + ordered[mid]) / 2.0
+
+    def start_step(self, index: int, now: Optional[float] = None) -> None:
+        stamp = time.monotonic() if now is None else float(now)
+        self.active[int(index)] = stamp
+
+    def finish_step(self, index: int, now: Optional[float] = None) -> None:
+        stamp = time.monotonic() if now is None else float(now)
+        index = int(index)
+        started = self.active.pop(index, None)
+        if started is not None and index not in self.completed and 0 <= index < self.total:
+            duration = max(0.0, stamp - started)
+            kind = self.steps[index].kind
+            self.samples.setdefault(kind, []).append(duration)
+        if 0 <= index < self.total:
+            self.completed.add(index)
+        self.done = len(self.completed)
+
+    def finish(self, ok: bool = True, error: str = "", now: Optional[float] = None) -> None:
+        stamp = time.monotonic() if now is None else float(now)
+        for index in list(self.active):
+            self.finish_step(index, now=stamp)
+        self.done = self.total
+        self.completed = set(range(self.total))
+        self.running = False
+        self.finished = True
+        self.finished_at = stamp
+        self.ok = bool(ok) and not error
+        self.error = error or ""
+        self.active.clear()
+
+    def elapsed_seconds(self, now: Optional[float] = None) -> float:
+        stamp = time.monotonic() if now is None else float(now)
+        end = self.finished_at if self.finished_at is not None else stamp
+        return max(0.0, end - self.started_at)
+
+    def _step_leftover(self, index: int, now: float) -> tuple[float, bool]:
+        if index in self.completed:
+            return 0.0, False
+        expected = self.expected_seconds(self.steps[index].kind)
+        if index in self.active:
+            elapsed = max(0.0, now - self.active[index])
+            leftover = expected - elapsed
+            if leftover <= 0:
+                return 0.0, True
+            return leftover, False
+        return expected, False
+
+    def remaining_seconds(self, now: Optional[float] = None) -> tuple[float, bool]:
+        stamp = time.monotonic() if now is None else float(now)
+        if not self.running:
+            return 0.0, False
+        overdue = False
+        serial = 0.0
+        by_device: dict[str, float] = {}
+        for index, step in enumerate(self.steps):
+            leftover, late = self._step_leftover(index, stamp)
+            overdue = overdue or late
+            if not step.device_name:
+                serial += leftover
+            else:
+                by_device[step.device_name] = by_device.get(step.device_name, 0.0) + leftover
+        parallel = parallel_makespan(list(by_device.values()), self.concurrency)
+        return max(0.0, serial + parallel), overdue
+
+    def fraction(self, now: Optional[float] = None) -> float:
+        if self.total <= 0:
+            return 1.0 if self.finished else 0.0
+        if self.finished:
+            return 1.0
+        stamp = time.monotonic() if now is None else float(now)
+        value = float(self.done)
+        for index in self.active:
+            if index in self.completed or not (0 <= index < self.total):
+                continue
+            expected = self.expected_seconds(self.steps[index].kind)
+            elapsed = max(0.0, stamp - self.active[index])
+            if expected > 0:
+                value += min(0.95, elapsed / expected)
+        return max(0.0, min(0.99, value / float(self.total)))
+
+    def snapshot(self, now: Optional[float] = None) -> dict:
+        stamp = time.monotonic() if now is None else float(now)
+        active_steps = [
+            self.steps[index]
+            for index in sorted(self.active)
+            if 0 <= index < self.total
+        ]
+        remaining, overdue = self.remaining_seconds(stamp)
+        if self.finished:
+            took = format_duration(self.elapsed_seconds(stamp))
+            if self.error:
+                status = f"Push stopped: {self.error}"
+                eta = f"Push stopped after {took}."
+            elif self.ok:
+                status = "Push finished."
+                eta = f"Push finished in {took}."
+            else:
+                status = "Push finished with problems."
+                eta = f"Push finished with problems in {took}."
+            ipad = "—"
+            app = "—"
+        elif self.running:
+            ipads: list[str] = []
+            apps: list[str] = []
+            for step in active_steps:
+                if step.device_label not in ipads:
+                    ipads.append(step.device_label)
+                apps.append(f"{step.device_label}: {step.app_name}")
+            if active_steps:
+                status = (
+                    f"Working on {len(ipads)} iPad(s) at once "
+                    f"(limit {self.concurrency})"
+                )
+                ipad = ", ".join(ipads)
+                app = "; ".join(apps)
+            else:
+                status = "Starting push…"
+                ipad = "—"
+                app = "—"
+            if overdue:
+                if remaining >= 1:
+                    eta = f"Still working… about {format_duration(remaining)} left after the slow step."
+                else:
+                    eta = "Still working…"
+            else:
+                eta = f"About {format_duration(max(remaining, 1.0))} left."
+        else:
+            status = "No push running."
+            ipad = "—"
+            app = "—"
+            eta = ""
+            overdue = False
+        return {
+            "status": status,
+            "ipad": ipad,
+            "app": app,
+            "done": self.done,
+            "total": self.total,
+            "steps_line": f"{self.done} of {self.total} steps done",
+            "eta": eta,
+            "fraction": self.fraction(stamp),
+            "overdue": bool(overdue) if self.running else False,
+            "finished": self.finished,
+        }
 
 
 def _expand(path: str) -> Path:
@@ -290,6 +608,40 @@ def add_ipad_to_fleet(
     if kid and isinstance(groups.get("kids"), list) and short not in groups["kids"]:
         groups["kids"].append(short)
     write_fleet_raw(raw, fleet_path)
+    return device
+
+
+def update_device_address(
+    name: str,
+    ip: str,
+    dry_run: bool = False,
+    fleet_path: Optional[Path] = None,
+) -> Device:
+    """Save a new address for one iPad. Name, groups, and SSH key stay as they are."""
+    raw, path = _fleet_raw_for_write(fleet_path)
+    devices = raw.get("devices") or {}
+    token = (name or "").strip()
+    if token not in devices:
+        raise ValueError(f"Unknown iPad '{token}'.")
+    ip = (ip or "").strip()
+    if not valid_ipv4(ip):
+        raise ValueError("Enter the iPad Wi-Fi address as four numbers.")
+    for existing_name, info in devices.items():
+        if existing_name == token:
+            continue
+        if str(info.get("ip") or "").strip() == ip:
+            raise ValueError(f"That address is already saved as {info.get('label') or existing_name}.")
+    info = devices[token]
+    if not isinstance(info, dict):
+        raise ValueError(f"Unknown iPad '{token}'.")
+    label = str(info.get("label") or token)
+    device = Device(name=token, label=label, ip=ip)
+    if dry_run:
+        return device
+    info["ip"] = ip
+    devices[token] = info
+    raw["devices"] = devices
+    write_fleet_raw(raw, path)
     return device
 
 
@@ -774,25 +1126,94 @@ def maybe_push_profile(fleet: Fleet, device: Device, dry_run: bool, log: LogFn) 
     text = ((result.stdout or "") + (result.stderr or "")).strip()
     if result.returncode != 0:
         log(f"WARN: profile update failed on {device.label}: {text or 'ssh failed'}")
+    elif text:
+        for line in text.splitlines():
+            log(f"{device.label}: {line}")
     else:
-        log(text or f"OK: profile check finished on {device.label}")
+        log(f"OK: profile check finished on {device.label}")
+
+
+def install_profile_on_device(fleet: Fleet, device: Device, dry_run: bool, log: LogFn) -> bool:
+    if not PROFILE_PATH.is_file():
+        log(f"FAIL {device.label}: lockdown profile missing at {PROFILE_PATH}")
+        return False
+    if not PROFILETOOL_BIN.is_file():
+        log(f"FAIL {device.label}: profiletool missing at {PROFILETOOL_BIN}")
+        return False
+    if dry_run:
+        log(f"[dry-run] install {PROFILE_PATH.name} on {device.label} using profiletool")
+        return True
+    try:
+        copy_to_device(fleet, PROFILETOOL_BIN, device.ip, "/tmp/profiletool")
+        copy_to_device(fleet, PROFILE_PATH, device.ip, "/tmp/kid-ipad.mobileconfig")
+        remote = (
+            "PLIST=/var/containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/CloudConfigurationDetails.plist; "
+            "if [ -f \"$PLIST\" ] && grep -A1 '<key>IsSupervised</key>' \"$PLIST\" | grep -q '<false/>'; then "
+            "cp \"$PLIST\" \"$PLIST.bak\"; "
+            "killall -9 profiled >/dev/null 2>&1 || true; "
+            "sed -e '/<key>IsSupervised<\\/key>/{N;s/<false\\/>/<true\\/>/;}' \"$PLIST\" > \"$PLIST.tmp\" && mv \"$PLIST.tmp\" \"$PLIST\"; "
+            "sleep 1; "
+            "echo 'SUPERVISED: flipped IsSupervised to true'; "
+            "fi; "
+            "chmod 755 /tmp/profiletool && "
+            "/tmp/profiletool remove " + PROFILE_ID + " >/dev/null 2>&1 || true; "
+            "/tmp/profiletool install /tmp/kid-ipad.mobileconfig; "
+            "rc=$?; rm -f /tmp/profiletool /tmp/kid-ipad.mobileconfig; "
+            "killall -9 SpringBoard </dev/null >/dev/null 2>&1 || true; exit $rc"
+        )
+        result = ssh_run(fleet, device.ip, remote, timeout=60)
+    except Exception as exc:
+        log(f"SKIP {device.label}: {exc}")
+        return False
+    text = ((result.stdout or "") + (result.stderr or "")).strip()
+    if result.returncode != 0:
+        log(f"FAIL {device.label} {PROFILE_PATH.name}: {text or 'profiletool failed'}")
+        return False
+    log(f"OK: installed {PROFILE_PATH.name} on {device.label}")
+    if text:
+        for line in text.splitlines():
+            log(f"{device.label}: {line}")
+    return True
+
+
+def is_lockdown_profile(item: DebInfo) -> bool:
+    return item.path.suffix.lower() == ".mobileconfig"
+
+
+def lockdown_profile_item() -> Optional[DebInfo]:
+    if not PROFILE_PATH.is_file():
+        return None
+    return DebInfo(
+        path=PROFILE_PATH.resolve(),
+        package=PROFILE_ID,
+        name="Kid iPad Lockdown (Tim's profile)",
+        version="",
+        bundle_id="",
+        mtime=PROFILE_PATH.stat().st_mtime,
+    )
 
 
 def uicache_as_mobile(fleet: Fleet, device: Device, dry_run: bool, log: LogFn) -> None:
-    remote = "su mobile -c /usr/bin/uicache </dev/null >/dev/null 2>&1 || true"
+    remote = (
+        "rm -rf /var/mobile/Library/Caches/com.apple.IconsCache; "
+        "su mobile -c /usr/bin/uicache </dev/null >/dev/null 2>&1 || true; "
+        "killall -9 SpringBoard </dev/null >/dev/null 2>&1 || true"
+    )
     if dry_run:
         log(f"[dry-run] ssh {device.label}: {remote}")
         return
     result = ssh_run(fleet, device.ip, remote, timeout=90)
     if result.returncode != 0:
-        log(f"WARN: uicache as mobile failed on {device.label}")
+        log(f"WARN: uicache + respring failed on {device.label}")
     else:
-        log(f"OK: uicache as mobile on {device.label}")
+        log(f"OK: cleared icon cache, ran uicache as mobile, and resprung {device.label}")
 
 
 def install_deb_on_device(
     fleet: Fleet, device: Device, deb: DebInfo, dry_run: bool, log: LogFn
 ) -> bool:
+    if is_lockdown_profile(deb):
+        return install_profile_on_device(fleet, device, dry_run, log)
     remote_path = f"/tmp/{deb.path.name}"
     if dry_run:
         log(f"[dry-run] scp {deb.path.name} -> {device.label}:{remote_path}")
@@ -815,7 +1236,8 @@ def install_deb_on_device(
         return False
     log(f"OK: installed {deb.path.name} on {device.label}")
     if text:
-        log(text)
+        for line in text.splitlines():
+            log(f"{device.label}: {line}")
     return True
 
 
@@ -826,37 +1248,112 @@ def push(
     whitelist: bool,
     dry_run: bool,
     log: LogFn,
+    progress: Optional[ProgressFn] = None,
 ) -> int:
     if not fleet.ssh_key.is_file():
         raise SystemExit(f"ERROR: SSH key not found: {fleet.ssh_key}")
     if not debs and not whitelist:
         raise SystemExit("ERROR: Pick at least one .deb, or use --whitelist.")
+
+    planned = plan_push_steps(devices, debs, whitelist)
+    log_lock = threading.Lock()
+
+    def safe_log(message: str) -> None:
+        with log_lock:
+            log(message)
+
+    def run_step(index: int, action):
+        step = planned[index] if 0 <= index < len(planned) else None
+        started = time.monotonic()
+        if progress is not None and step is not None:
+            progress({"event": "start", "index": index, "total": len(planned), "step": step})
+        try:
+            return action()
+        finally:
+            if progress is not None and step is not None:
+                progress(
+                    {
+                        "event": "done",
+                        "index": index,
+                        "total": len(planned),
+                        "step": step,
+                        "seconds": time.monotonic() - started,
+                    }
+                )
+
+    step_indexes: dict[str, list[int]] = {}
+    whitelist_index: Optional[int] = None
+    for index, step in enumerate(planned):
+        if step.kind == "whitelist":
+            whitelist_index = index
+        elif step.device_name:
+            step_indexes.setdefault(step.device_name, []).append(index)
+
     if whitelist:
         bundle_ids = [d.bundle_id for d in debs if d.bundle_id]
         if dry_run:
             for bid in bundle_ids:
-                log(f"[dry-run] whitelist add {bid}")
-        elif bundle_ids:
-            add_whitelist_ids(bundle_ids, log)
+                safe_log(f"[dry-run] whitelist add {bid}")
+        elif bundle_ids and whitelist_index is not None:
+            run_step(whitelist_index, lambda: add_whitelist_ids(bundle_ids, safe_log))
 
     failures = 0
-    log(f"Deploying to {len(devices)} iPad(s), one at a time.")
-    for device in devices:
-        log(f"=== {device.label} ({device.name}) ===")
+    workers = max(1, min(PUSH_CONCURRENCY, len(devices) or 1))
+    if dry_run:
+        safe_log(f"[dry-run] Deploying to {len(devices)} iPad(s), up to {PUSH_CONCURRENCY} at a time.")
+    else:
+        safe_log(
+            f"Deploying to {len(devices)} reachable iPad(s), up to {PUSH_CONCURRENCY} at a time."
+        )
+
+    def push_one(device: Device) -> bool:
+        safe_log(f"=== {device.label} ({device.name}) ===")
         device_ok = True
+        indexes = list(step_indexes.get(device.name) or [])
+        cursor = 0
+
+        def next_index() -> int:
+            nonlocal cursor
+            index = indexes[cursor]
+            cursor += 1
+            return index
+
         for deb in debs:
-            if not install_deb_on_device(fleet, device, deb, dry_run, log):
+            installed = run_step(
+                next_index(),
+                lambda device=device, deb=deb: install_deb_on_device(
+                    fleet, device, deb, dry_run, safe_log
+                ),
+            )
+            if not installed:
                 device_ok = False
         if debs:
-            uicache_as_mobile(fleet, device, dry_run, log)
+            run_step(
+                next_index(),
+                lambda device=device: uicache_as_mobile(fleet, device, dry_run, safe_log),
+            )
         if whitelist:
-            maybe_push_profile(fleet, device, dry_run, log)
-        if not device_ok:
-            failures += 1
+            run_step(
+                next_index(),
+                lambda device=device: maybe_push_profile(fleet, device, dry_run, safe_log),
+            )
+        return device_ok
+
+    if devices:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(push_one, device): device for device in devices}
+            for future in as_completed(futures):
+                device = futures[future]
+                try:
+                    if not future.result():
+                        failures += 1
+                except Exception as exc:
+                    safe_log(f"SKIP {device.label}: {exc}")
+                    failures += 1
     if failures:
-        log(f"Finished with {failures} iPad(s) skipped or failed.")
+        safe_log(f"Finished with {failures} iPad(s) skipped or failed.")
         return 1
-    log("Finished.")
+    safe_log("Finished.")
     return 0
 
 
@@ -974,6 +1471,129 @@ def cmd_self_test() -> int:
         print("FAIL: dry-run wrote a group into the fleet file")
         return 1
     print("OK: group save and dry-run checks used a temporary fleet file")
+    sample_devices = [
+        Device("alpha", "Alpha iPad", ".".join(["10", "0", "0", "8"])),
+        Device("beta", "Beta iPad", ".".join(["10", "0", "0", "9"])),
+    ]
+    sample_debs = [
+        DebInfo(Path("/tmp/one.deb"), "one", "One", "1.0", "one.app", 0.0),
+        DebInfo(Path("/tmp/two.deb"), "two", "Two", "1.0", "two.app", 0.0),
+    ]
+    plain_steps = plan_push_steps(sample_devices, sample_debs, False)
+    if len(plain_steps) != 6 or [step.kind for step in plain_steps].count("install") != 4:
+        print("FAIL: push step plan did not count installs plus home-screen refresh")
+        return 1
+    white_steps = plan_push_steps(sample_devices, sample_debs, True)
+    if len(white_steps) != 9 or white_steps[0].kind != "whitelist":
+        print("FAIL: whitelist push step plan missed the extra post-install steps")
+        return 1
+    only_profile = plan_push_steps(sample_devices, [], True)
+    if len(only_profile) != 2 or any(step.kind != "profile" for step in only_profile):
+        print("FAIL: whitelist-only plan should be one profile step per iPad")
+        return 1
+    estimate = PushEstimate(plain_steps, now=1000.0)
+    estimate.start_step(0, now=1000.0)
+    start_snap = estimate.snapshot(now=1004.0)
+    if start_snap["ipad"] != "Alpha iPad" or start_snap["app"] != "Alpha iPad: One" or start_snap["done"] != 0:
+        print("FAIL: progress snapshot did not name the current iPad and app")
+        return 1
+    if start_snap["overdue"] or "left" not in start_snap["eta"]:
+        print("FAIL: starting estimate should show time remaining")
+        return 1
+    overdue_snap = estimate.snapshot(now=1040.0)
+    remaining, overdue = estimate.remaining_seconds(now=1040.0)
+    if not overdue or remaining < 0 or "Still working" not in overdue_snap["eta"]:
+        print("FAIL: a slow step should say it is still working, not a negative time")
+        return 1
+    estimate.finish_step(0, now=1025.0)
+    if abs(estimate.expected_seconds("install") - 25.0) > 0.01:
+        print("FAIL: estimate did not update from the real install time")
+        return 1
+    later = PushEstimate(plain_steps, now=2000.0)
+    later.start_step(0, now=2000.0)
+    later.finish_step(0, now=2010.0)
+    later.start_step(1, now=2010.0)
+    later.finish_step(1, now=2030.0)
+    if abs(later.expected_seconds("install") - 15.0) > 0.01:
+        print("FAIL: later installs should use the median of real step times")
+        return 1
+    parallel = PushEstimate(plain_steps, now=3000.0, concurrency=4)
+    parallel.start_step(0, now=3000.0)
+    parallel.start_step(3, now=3000.0)
+    both = parallel.snapshot(now=3004.0)
+    if "Alpha iPad" not in both["ipad"] or "Beta iPad" not in both["ipad"]:
+        print("FAIL: progress snapshot did not list every iPad in flight")
+        return 1
+    if "One" not in both["app"] or "limit 4" not in both["status"]:
+        print("FAIL: progress snapshot did not list the apps in flight and the concurrency cap")
+        return 1
+    serial_guess = 2 * (2 * DEFAULT_STEP_SECONDS["install"] + DEFAULT_STEP_SECONDS["uicache"])
+    parallel_left, _late = parallel.remaining_seconds(now=3000.0)
+    if parallel_left >= serial_guess - 1 or parallel_left < DEFAULT_STEP_SECONDS["install"]:
+        print("FAIL: remaining time should follow parallel iPad work, not a serial sum")
+        return 1
+    six_devices = [
+        Device(f"pad{i}", f"Pad {i}", ".".join(["10", "0", "0", str(20 + i)]))
+        for i in range(6)
+    ]
+    six_steps = plan_push_steps(six_devices, sample_debs[:1], False)
+    six = PushEstimate(six_steps, now=4000.0, concurrency=4)
+    six_left, _six_late = six.remaining_seconds(now=4000.0)
+    one_chain = DEFAULT_STEP_SECONDS["install"] + DEFAULT_STEP_SECONDS["uicache"]
+    serial_six = 6 * one_chain
+    if six_left >= serial_six - 1 or six_left <= one_chain:
+        print("FAIL: six iPads with a cap of 4 should take more than one iPad and less than a serial sum")
+        return 1
+    if PUSH_CONCURRENCY != 4:
+        print("FAIL: concurrency cap should stay at 4")
+        return 1
+    estimate.finish(ok=True, now=1100.0)
+    done_snap = estimate.snapshot(now=1100.0)
+    if not done_snap["finished"] or done_snap["done"] != done_snap["total"] or "finished in" not in done_snap["eta"]:
+        print("FAIL: finished push should report that it is done and how long it took")
+        return 1
+    split = split_log_message("Preparing to unpack\nUnpacking app\n\nSetting up app")
+    if split != ["Preparing to unpack", "Unpacking app", "Setting up app"]:
+        print("FAIL: log splitter did not keep each line separate")
+        return 1
+    sample_address = ".".join(["10", "0", "0", "191"])
+    if address_ending(sample_address) != ".191":
+        print("FAIL: device list should show only the last part of the address")
+        return 1
+    row = device_list_text("Sample iPad 1", sample_address, "reachable")
+    if sample_address in row or ".191" not in row or "reachable" not in row:
+        print("FAIL: device row should keep the name, address ending, and status")
+        return 1
+    before = json.loads(tmp_fleet.read_text(encoding="utf-8"))
+    before_groups = json.loads(json.dumps(before.get("groups") or {}))
+    before_key = before.get("ssh_key")
+    before_label = before["devices"]["sample"]["label"]
+    updated = update_device_address("sample", ".".join(["10", "0", "0", "44"]), fleet_path=tmp_fleet)
+    after = json.loads(tmp_fleet.read_text(encoding="utf-8"))
+    if updated.label != before_label or after["devices"]["sample"].get("label") != before_label:
+        print("FAIL: changing an address changed the iPad name")
+        return 1
+    if after["devices"]["sample"].get("ip") != ".".join(["10", "0", "0", "44"]):
+        print("FAIL: new address was not saved in the test fleet file")
+        return 1
+    if after.get("groups") != before_groups or after.get("ssh_key") != before_key:
+        print("FAIL: changing an address changed groups or the SSH key")
+        return 1
+    if address_ending(after["devices"]["sample"]["ip"]) != ".44":
+        print("FAIL: saved address ending did not update")
+        return 1
+    dry_address = update_device_address(
+        "sample",
+        ".".join(["10", "0", "0", "45"]),
+        dry_run=True,
+        fleet_path=tmp_fleet,
+    )
+    after_dry_address = json.loads(tmp_fleet.read_text(encoding="utf-8"))
+    if not dry_address.ip.endswith(".45") or after_dry_address["devices"]["sample"].get("ip") != ".".join(["10", "0", "0", "44"]):
+        print("FAIL: dry-run address change wrote the test fleet file")
+        return 1
+    print("OK: address change kept the name, groups, and SSH key in a temporary fleet file")
+    print("OK: push progress estimate and log line split used local checks only")
     print("OK: self-test did not contact any iPad")
     return 0
 
@@ -1052,23 +1672,35 @@ class PusherApp:
         self.device_checks: dict[str, tk.Checkbutton] = {}
         self.deb_vars: dict[str, tk.BooleanVar] = {}
         self.deb_infos: dict[str, DebInfo] = {}
+        self.deb_checks: dict[str, tk.Checkbutton] = {}
+        self.deb_labels: dict[str, str] = {}
+        self.device_labels: dict[str, str] = {}
+        self._label_font = None
         self.reach_state: dict[str, str] = {}
         self.log_lines: list[str] = []
+        self._log_row_height = 22
         self.busy = False
         self.probe_on_start = probe_on_start
+        self._push_estimate: Optional[PushEstimate] = None
+        self._progress_tick_id = None
+        self._progress_fraction = 0.0
+        self._progress_full: dict[str, str] = {}
 
         self.root = tk.Tk()
         self.root.title("iPad App Pusher")
-        self.root.geometry("1040x820")
-        self.root.minsize(900, 640)
+        self.root.geometry("1040x920")
+        self.root.minsize(900, 740)
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(1, weight=1)
+        self.root.rowconfigure(6, weight=0, minsize=168)
 
         header = tk.Frame(self.root)
-        header.pack(fill="x", padx=10, pady=(10, 4))
+        header.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
         self._heading(header, "iPad App Pusher").pack(anchor="w")
-        self._heading(header, "Pick iPads or a group, pick built .deb files, then Push. Installs run one iPad at a time.").pack(anchor="w")
+        self._heading(header, "Pick iPads or a group, pick built .deb files, then Push. Up to 4 reachable iPads install at a time.").pack(anchor="w")
 
         body = tk.Frame(self.root)
-        body.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        body.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 8))
         body.columnconfigure(0, weight=1)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(1, weight=1)
@@ -1077,6 +1709,7 @@ class PusherApp:
         left_bar.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         self._heading(left_bar, "iPads").pack(side="left")
         tk.Button(left_bar, text="Add iPad…", command=self.open_add_ipad).pack(side="right")
+        tk.Button(left_bar, text="Change address…", command=self.change_address).pack(side="right", padx=6)
         tk.Button(left_bar, text="Refresh reachability", command=self.refresh_reachability).pack(side="right", padx=6)
 
         right_bar = tk.Frame(body)
@@ -1088,22 +1721,23 @@ class PusherApp:
             text="Show older builds",
             variable=self.show_older,
             command=self.reload_debs,
+            wraplength=0,
         ).pack(side="right")
 
-        self.device_frame = self._scroll_frame(body, 1, 0, padx=(0, 8))
-        self.deb_frame = self._scroll_frame(body, 1, 1)
+        self.device_frame = self._scroll_frame(body, 1, 0, padx=(0, 8), on_width=self._fit_device_labels)
+        self.deb_frame = self._scroll_frame(body, 1, 1, on_width=self._fit_deb_labels)
 
         group_bar = tk.Frame(self.root)
-        group_bar.pack(fill="x", padx=10, pady=(0, 4))
+        group_bar.grid(row=2, column=0, sticky="ew", padx=10, pady=(0, 4))
         self._heading(group_bar, "Groups").pack(side="left")
         tk.Button(group_bar, text="New group…", command=self.create_group).pack(side="left", padx=6)
         tk.Button(group_bar, text="Edit group…", command=self.edit_group).pack(side="left")
         tk.Button(group_bar, text="Add selected to group…", command=self.add_selected_to_group).pack(side="left", padx=6)
         self.group_frame = tk.Frame(self.root)
-        self.group_frame.pack(fill="x", padx=10, pady=(0, 6))
+        self.group_frame.grid(row=3, column=0, sticky="ew", padx=10, pady=(0, 6))
 
         actions = tk.Frame(self.root)
-        actions.pack(fill="x", padx=10, pady=(0, 8))
+        actions.grid(row=4, column=0, sticky="ew", padx=10, pady=(0, 8))
         tk.Button(actions, text="Select reachable", command=self.select_reachable).pack(side="left")
         tk.Button(actions, text="Clear iPads", command=self.clear_devices).pack(side="left", padx=6)
         tk.Button(actions, text="Set up SSH", command=self.setup_selected_ssh).pack(side="left", padx=6)
@@ -1111,14 +1745,78 @@ class PusherApp:
         self.whitelist_var = tk.BooleanVar(value=False)
         tk.Checkbutton(
             actions,
-            text="Also update the lockdown whitelist",
+            text="Also update Tim's lockdown whitelist",
             variable=self.whitelist_var,
+            wraplength=0,
         ).pack(side="left", padx=10)
         tk.Button(actions, text="Push", command=self.start_push).pack(side="right")
 
+        # Progress and log each have their own grid row, below the button row.
+        self.progress_frame = tk.Frame(self.root)
+        self.progress_frame.grid(row=5, column=0, sticky="ew", padx=10, pady=(0, 8))
+        self._heading(self.progress_frame, "Push progress").pack(anchor="w")
+        self.progress_status = self._heading(self.progress_frame, "No push running.")
+        self.progress_status.pack(anchor="w")
+        self.progress_ipad = self._heading(self.progress_frame, "iPads in flight: —")
+        self.progress_ipad.pack(anchor="w")
+        self.progress_app = self._heading(self.progress_frame, "Apps in flight: —")
+        self.progress_app.pack(anchor="w")
+        self.progress_steps = self._heading(self.progress_frame, "Steps: —")
+        self.progress_steps.pack(anchor="w")
+        self.progress_bar = self.tk.Canvas(
+            self.progress_frame,
+            height=16,
+            highlightthickness=1,
+            borderwidth=0,
+            background="#d9d9d9",
+        )
+        self.progress_bar.pack(fill="x", pady=(2, 2))
+        self.progress_bar.bind("<Configure>", lambda _e: self._draw_progress_bar())
+        self.progress_eta = self._heading(self.progress_frame, "Time left: —")
+        self.progress_eta.pack(anchor="w")
+
         self.log_frame = tk.Frame(self.root)
-        self.log_frame.pack(fill="x", padx=10, pady=(0, 10))
-        self._heading(self.log_frame, "Log").pack(anchor="w")
+        self.log_frame.grid(row=6, column=0, sticky="nsew", padx=10, pady=(0, 10))
+        self.log_frame.columnconfigure(0, weight=1)
+        self.log_frame.rowconfigure(1, weight=1)
+        self._heading(self.log_frame, "Log").grid(row=0, column=0, sticky="w")
+        log_wrap = tk.Frame(self.log_frame)
+        log_wrap.grid(row=1, column=0, sticky="nsew")
+        log_wrap.columnconfigure(0, weight=1)
+        log_wrap.rowconfigure(0, weight=1)
+        # Draw log lines on the canvas itself. Tk 8.5 does not clip a
+        # Checkbutton placed inside a canvas, so a partly scrolled row paints
+        # on top of itself. Canvas text is clipped to the log area.
+        log_bg, log_fg = self._log_colors()
+        self.log_canvas = tk.Canvas(
+            log_wrap,
+            height=140,
+            highlightthickness=1,
+            borderwidth=0,
+            background=log_bg,
+        )
+        self._log_fg = log_fg
+        log_scroll = tk.Scrollbar(log_wrap, orient="vertical", command=self.log_canvas.yview)
+        self.log_canvas.configure(yscrollcommand=log_scroll.set)
+        self.log_canvas.grid(row=0, column=0, sticky="nsew")
+        log_scroll.grid(row=0, column=1, sticky="ns")
+        self._log_canvas_state = {"width": None, "region": None}
+
+        def _sync_log_width(event) -> None:
+            width = int(event.width)
+            if width < 40 or self._log_canvas_state["width"] == width:
+                return
+            self._log_canvas_state["width"] = width
+            self._redraw_log(scroll_to_end=False)
+            self._fit_progress_labels(width)
+
+        def _log_wheel(event) -> None:
+            delta = -1 if event.delta > 0 else 1
+            self.log_canvas.yview_scroll(delta, "units")
+
+        self.log_canvas.bind("<Configure>", _sync_log_width)
+        self.log_canvas.bind("<Enter>", lambda _e: self.log_canvas.bind_all("<MouseWheel>", _log_wheel))
+        self.log_canvas.bind("<Leave>", lambda _e: self.log_canvas.unbind_all("<MouseWheel>"))
 
         self.reload_devices()
         self.reload_groups()
@@ -1137,20 +1835,40 @@ class PusherApp:
             self.refresh_reachability()
 
     def _heading(self, parent, text: str):
-        return self.tk.Checkbutton(parent, text=text, state="disabled")
+        # wraplength 0 keeps each heading on one row so it cannot paint over the next.
+        return self.tk.Checkbutton(parent, text=text, state="disabled", wraplength=0, anchor="w", justify="left")
 
-    def _scroll_frame(self, parent, row: int, column: int, padx=(0, 0)):
+    def _scroll_frame(self, parent, row: int, column: int, padx=(0, 0), on_width=None):
         wrap = self.tk.Frame(parent)
         wrap.grid(row=row, column=column, sticky="nsew", padx=padx)
-        canvas = self.tk.Canvas(wrap, highlightthickness=0, borderwidth=0)
+        wrap.columnconfigure(0, weight=1)
+        wrap.rowconfigure(0, weight=1)
+        # A modest requested height keeps the list canvas from asking for every
+        # row at once, which would push the button row and log onto each other.
+        canvas = self.tk.Canvas(wrap, height=260, highlightthickness=0, borderwidth=0)
         inner = self.tk.Frame(canvas)
         window_id = canvas.create_window((0, 0), window=inner, anchor="nw")
+        scroll = self.tk.Scrollbar(wrap, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        state = {"width": None, "region": None}
 
         def _sync_scroll(_event=None) -> None:
-            canvas.configure(scrollregion=canvas.bbox("all") or (0, 0, 0, 0))
+            region = canvas.bbox("all") or (0, 0, 0, 0)
+            if state["region"] == region:
+                return
+            state["region"] = region
+            canvas.configure(scrollregion=region)
 
         def _sync_width(event) -> None:
-            canvas.itemconfigure(window_id, width=max(event.width, 1))
+            # Ignore the first tiny Configure events. Forcing width 1 squeezed
+            # long Checkbutton labels and could wrap them onto the next row.
+            width = int(event.width)
+            if width < 40 or state["width"] == width:
+                return
+            state["width"] = width
+            canvas.itemconfigure(window_id, width=width)
+            if on_width is not None:
+                on_width(width)
 
         def _wheel(event) -> None:
             delta = -1 if event.delta > 0 else 1
@@ -1160,45 +1878,213 @@ class PusherApp:
         canvas.bind("<Configure>", _sync_width)
         canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", _wheel))
         canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
-        canvas.pack(side="left", fill="both", expand=True)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        scroll.grid(row=0, column=1, sticky="ns")
         return inner
 
-    def write_log(self, message: str) -> None:
-        line = message.rstrip()
-        if not line:
+    def _ui_font(self):
+        if self._label_font is None:
+            import tkinter.font as tkfont
+
+            self._label_font = tkfont.nametofont("TkDefaultFont")
+        return self._label_font
+
+    def _fit_text(self, text: str, max_px: int) -> str:
+        font = self._ui_font()
+        if max_px <= 12 or font.measure(text) <= max_px:
+            return text
+        ellipsis = "…"
+        if font.measure(ellipsis) >= max_px:
+            return ellipsis
+        lo = 0
+        hi = len(text)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if font.measure(text[:mid] + ellipsis) <= max_px:
+                lo = mid
+            else:
+                hi = mid - 1
+        return (text[:lo] + ellipsis) if lo < len(text) else text
+
+    def _deb_label(self, deb: DebInfo) -> str:
+        ver = f" {deb.version}" if deb.version else ""
+        return f"{deb.name}{ver}  —  {deb.path.name}"
+
+    def _fit_deb_labels(self, width: int = 0) -> None:
+        avail = int(width or self.deb_frame.winfo_width() or 0) - 36
+        if avail < 40:
             return
-        self.log_lines.append(line)
-        self.log_lines = self.log_lines[-8:]
-        for child in list(self.log_frame.winfo_children())[1:]:
-            child.destroy()
-        for item in self.log_lines:
-            self._heading(self.log_frame, item).pack(anchor="w")
+        for key, check in self.deb_checks.items():
+            full = self.deb_labels.get(key) or ""
+            fitted = self._fit_text(full, avail)
+            if check.cget("text") != fitted:
+                check.configure(text=fitted)
+
+    def _fit_device_row(self, device: Device, status: str, max_px: int) -> str:
+        full = device_list_text(device.label, device.ip, status)
+        font = self._ui_font()
+        if max_px < 40 or font.measure(full) <= max_px:
+            return full
+        suffix = device_list_suffix(device.ip, status)
+        suffix_px = font.measure(suffix)
+        if suffix_px >= max_px:
+            return self._fit_text(full, max_px)
+        name = self._fit_text(device.label, max_px - suffix_px)
+        return name + suffix
+
+    def _fit_device_labels(self, width: int = 0) -> None:
+        avail = int(width or self.device_frame.winfo_width() or 0) - 36
+        if avail < 40:
+            return
+        by_name = {device.name: device for device in self.fleet.devices}
+        for name, check in self.device_checks.items():
+            device = by_name.get(name)
+            status = self.reach_state.get(name, "not checked")
+            if device is None:
+                fitted = self._fit_text(self.device_labels.get(name) or "", avail)
+            else:
+                fitted = self._fit_device_row(device, status, avail)
+            if check.cget("text") != fitted:
+                check.configure(text=fitted)
+
+    def _log_colors(self) -> tuple[str, str]:
+        dark = False
+        try:
+            result = subprocess.run(
+                ["defaults", "read", "-g", "AppleInterfaceStyle"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            dark = "dark" in (result.stdout or "").strip().lower()
+        except Exception:
+            dark = False
+        if dark:
+            return "#1e1e1e", "#f2f2f2"
+        return "#ffffff", "#000000"
+
+    def _log_draw_width(self) -> int:
+        for candidate in (
+            self.log_canvas.winfo_width(),
+            self.log_frame.winfo_width(),
+            self.root.winfo_width() - 40,
+        ):
+            width = int(candidate or 0)
+            if width >= 40:
+                return width
+        return 800
+
+    def _redraw_log(self, scroll_to_end: bool = True) -> None:
+        canvas = self.log_canvas
+        top = canvas.yview()[0] if canvas.yview() else 0.0
+        canvas.delete("logline")
+        width = self._log_draw_width()
+        avail = width - 16
+        row_h = self._log_row_height
+        font = self._ui_font()
+        for index, line in enumerate(self.log_lines):
+            shown = self._fit_text(line, avail) if avail >= 40 else line
+            y = index * row_h + row_h // 2
+            canvas.create_text(
+                6,
+                y,
+                text=shown,
+                anchor="w",
+                fill=self._log_fg,
+                font=font,
+                tags="logline",
+            )
+        height = max(len(self.log_lines) * row_h, int(canvas.winfo_height() or 0), row_h)
+        region = (0, 0, width, height)
+        self._log_canvas_state["region"] = region
+        canvas.configure(scrollregion=region)
+        if scroll_to_end:
+            canvas.yview_moveto(1.0)
+        else:
+            canvas.yview_moveto(top)
+
+    def _fit_progress_labels(self, width: int = 0) -> None:
+        avail = int(width or self.progress_frame.winfo_width() or 0) - 12
+        if avail < 40:
+            return
+        for key, widget in (
+            ("status", self.progress_status),
+            ("ipad", self.progress_ipad),
+            ("app", self.progress_app),
+            ("steps", self.progress_steps),
+            ("eta", self.progress_eta),
+        ):
+            full = self._progress_full.get(key) or widget.cget("text")
+            fitted = self._fit_text(full, avail)
+            if widget.cget("text") != fitted:
+                widget.configure(text=fitted)
+
+    def _set_progress_line(self, key: str, widget, text: str) -> None:
+        self._progress_full[key] = text
+        avail = int(self.progress_frame.winfo_width() or 0) - 12
+        shown = self._fit_text(text, avail) if avail >= 40 else text
+        if widget.cget("text") != shown:
+            widget.configure(text=shown)
+
+    def write_log(self, message: str) -> None:
+        added = False
+        for line in split_log_message(message):
+            self.log_lines.append(line)
+            added = True
+        if not added:
+            return
+        self.log_lines = self.log_lines[-200:]
+        self._redraw_log(scroll_to_end=True)
 
     def _device_text(self, device: Device) -> str:
         status = self.reach_state.get(device.name, "not checked")
-        return f"{device.label}  ({device.name})  —  {status}"
+        return device_list_text(device.label, device.ip, status)
+
+    def _refresh_device_row(self, device: Device) -> None:
+        full = self._device_text(device)
+        self.device_labels[device.name] = full
+        check = self.device_checks.get(device.name)
+        if check is None:
+            return
+        avail = int(self.device_frame.winfo_width() or 0) - 36
+        status = self.reach_state.get(device.name, "not checked")
+        shown = self._fit_device_row(device, status, avail) if avail >= 40 else full
+        if check.cget("text") != shown:
+            check.configure(text=shown)
 
     def reload_devices(self) -> None:
+        selected = {
+            name
+            for name, var in self.device_vars.items()
+            if var.get()
+        }
         for child in self.device_frame.winfo_children():
             child.destroy()
         self.device_vars.clear()
         self.device_checks.clear()
+        self.device_labels.clear()
         if not self.fleet.devices:
             self._heading(self.device_frame, "No iPads found in the local fleet file.").pack(anchor="w")
             return
         for device in self.fleet.devices:
-            var = self.tk.BooleanVar(value=False)
+            var = self.tk.BooleanVar(value=device.name in selected)
             self.device_vars[device.name] = var
             self.reach_state.setdefault(device.name, "not checked")
+            full = self._device_text(device)
+            self.device_labels[device.name] = full
+            # wraplength 0 keeps the name, address ending, and status on one row.
             check = self.tk.Checkbutton(
                 self.device_frame,
-                text=self._device_text(device),
+                text=full,
                 variable=var,
                 anchor="w",
                 justify="left",
+                wraplength=0,
             )
             check.pack(fill="x", anchor="w", pady=1)
             self.device_checks[device.name] = check
+        self._fit_device_labels()
 
     def reload_groups(self) -> None:
         for child in self.group_frame.winfo_children():
@@ -1229,13 +2115,28 @@ class PusherApp:
 
     def reload_debs(self) -> None:
         selected = {path for path, var in self.deb_vars.items() if var.get()}
-        extras = [info for path, info in self.deb_infos.items() if path not in {d.path.as_posix() for d in list_debs(True)}]
+        known = list_debs(True)
+        known_paths = {d.path.as_posix() for d in known}
+        extras = [info for path, info in self.deb_infos.items() if path not in known_paths]
         for child in self.deb_frame.winfo_children():
             child.destroy()
         self.deb_vars.clear()
         self.deb_infos.clear()
-        debs = list_debs(include_older=self.show_older.get())
+        self.deb_checks.clear()
+        self.deb_labels.clear()
+        if self.show_older.get():
+            debs = list(known)
+        else:
+            newest: dict[str, DebInfo] = {}
+            for info in known:
+                key = info.bundle_id or info.package or info.path.name
+                if key not in newest:
+                    newest[key] = info
+            debs = sorted(newest.values(), key=lambda d: d.name.lower())
         debs.extend(extras)
+        lockdown = lockdown_profile_item()
+        if lockdown is not None and lockdown.path.as_posix() not in {d.path.as_posix() for d in debs}:
+            debs.append(lockdown)
         if not debs:
             self._heading(self.deb_frame, "No .deb files found under Apps developed.").pack(anchor="w")
             return
@@ -1244,9 +2145,21 @@ class PusherApp:
             var = self.tk.BooleanVar(value=key in selected)
             self.deb_vars[key] = var
             self.deb_infos[key] = deb
-            ver = f" {deb.version}" if deb.version else ""
-            label = f"{deb.name}{ver}  —  {deb.path.name}"
-            self.tk.Checkbutton(self.deb_frame, text=label, variable=var, anchor="w", justify="left").pack(anchor="w")
+            label = self._deb_label(deb)
+            self.deb_labels[key] = label
+            # Classic Checkbutton draws in Dark Mode on Tk 8.5.9. wraplength 0
+            # keeps the filename on one line so rows cannot paint over each other.
+            check = self.tk.Checkbutton(
+                self.deb_frame,
+                text=label,
+                variable=var,
+                anchor="w",
+                justify="left",
+                wraplength=0,
+            )
+            check.pack(fill="x", anchor="w", pady=1)
+            self.deb_checks[key] = check
+        self._fit_deb_labels()
 
     def refresh_reachability(self) -> None:
         if self.busy:
@@ -1254,9 +2167,7 @@ class PusherApp:
         self.busy = True
         for device in self.fleet.devices:
             self.reach_state[device.name] = "checking…"
-            check = self.device_checks.get(device.name)
-            if check is not None:
-                check.configure(text=self._device_text(device))
+            self._refresh_device_row(device)
 
         def work() -> None:
             results = []
@@ -1271,10 +2182,9 @@ class PusherApp:
         by_name = {device.name: device for device in self.fleet.devices}
         for name, up in results:
             self.reach_state[name] = "reachable" if up else "offline"
-            check = self.device_checks.get(name)
             device = by_name.get(name)
-            if check is not None and device is not None:
-                check.configure(text=self._device_text(device))
+            if device is not None:
+                self._refresh_device_row(device)
         self.busy = False
         self.write_log("Reachability check finished.")
 
@@ -1312,6 +2222,30 @@ class PusherApp:
 
     def selected_devices(self) -> list[Device]:
         return [d for d in self.fleet.devices if self.device_vars.get(d.name) and self.device_vars[d.name].get()]
+
+    def change_address(self) -> None:
+        if self.busy:
+            self.messagebox.showinfo("Busy", "Wait for the current job to finish.")
+            return
+        selected = self.selected_devices()
+        if len(selected) != 1:
+            self.messagebox.showwarning("Change address", "Check one iPad, then click Change address.")
+            return
+        device = selected[0]
+        value = self.mac_dialog(f"New Wi-Fi address for {device.label}", device.ip)
+        if value is None:
+            return
+        try:
+            updated = update_device_address(device.name, value)
+        except Exception as exc:
+            self.messagebox.showerror("Change address", str(exc))
+            return
+        self.fleet = load_fleet()
+        self.reach_state[updated.name] = "not checked"
+        self.reload_devices()
+        ending = address_ending(updated.ip)
+        shown = f"{updated.label}  {ending}" if ending else updated.label
+        self.write_log(f"Saved a new address for {shown}. Name, groups, and SSH key were kept.")
 
     def open_add_ipad(self) -> None:
         if self.busy:
@@ -1459,7 +2393,9 @@ class PusherApp:
         for device in self.fleet.devices:
             var = self.tk.BooleanVar(value=device.name in current)
             member_vars[device.name] = var
-            self.tk.Checkbutton(box, text=device.label, variable=var, anchor="w").pack(fill="x", anchor="w")
+            suffix = address_ending(device.ip)
+            cb_text = f"{device.label}  {suffix}" if suffix else device.label
+            self.tk.Checkbutton(box, text=cb_text, variable=var, anchor="w").pack(fill="x", anchor="w")
 
         def save() -> None:
             members = [device_name for device_name, var in member_vars.items() if var.get()]
@@ -1546,6 +2482,78 @@ class PusherApp:
         self.reload_debs()
         self.deb_vars[key].set(True)
 
+    def _draw_progress_bar(self) -> None:
+        canvas = getattr(self, "progress_bar", None)
+        if canvas is None:
+            return
+        canvas.delete("all")
+        width = max(int(canvas.winfo_width() or 0), 2)
+        height = max(int(canvas.winfo_height() or 0), 2)
+        canvas.create_rectangle(0, 0, width, height, fill="#d9d9d9", outline="")
+        fill_w = int(width * max(0.0, min(1.0, self._progress_fraction)))
+        if fill_w > 0:
+            canvas.create_rectangle(0, 0, fill_w, height, fill="#2e7d32", outline="")
+
+    def _render_idle_progress(self) -> None:
+        self._progress_fraction = 0.0
+        self._set_progress_line("status", self.progress_status, "No push running.")
+        self._set_progress_line("ipad", self.progress_ipad, "iPads in flight: —")
+        self._set_progress_line("app", self.progress_app, "Apps in flight: —")
+        self._set_progress_line("steps", self.progress_steps, "Steps: —")
+        self._set_progress_line("eta", self.progress_eta, "Time left: —")
+        self._draw_progress_bar()
+
+    def _render_push_progress(self) -> None:
+        estimate = self._push_estimate
+        if estimate is None:
+            self._render_idle_progress()
+            return
+        snap = estimate.snapshot()
+        self._progress_fraction = float(snap.get("fraction") or 0.0)
+        self._set_progress_line("status", self.progress_status, str(snap.get("status") or ""))
+        self._set_progress_line("ipad", self.progress_ipad, f"iPads in flight: {snap.get('ipad') or '—'}")
+        self._set_progress_line("app", self.progress_app, f"Apps in flight: {snap.get('app') or '—'}")
+        self._set_progress_line("steps", self.progress_steps, f"Steps: {snap.get('steps_line') or '—'}")
+        eta = str(snap.get("eta") or "—")
+        if snap.get("finished"):
+            self._set_progress_line("eta", self.progress_eta, eta)
+        else:
+            self._set_progress_line("eta", self.progress_eta, "Time left: " + eta)
+        self._draw_progress_bar()
+
+    def _start_progress_tick(self) -> None:
+        self._stop_progress_tick()
+        self._progress_tick()
+
+    def _stop_progress_tick(self) -> None:
+        tick_id = self._progress_tick_id
+        self._progress_tick_id = None
+        if tick_id is not None:
+            try:
+                self.root.after_cancel(tick_id)
+            except Exception:
+                pass
+
+    def _progress_tick(self) -> None:
+        estimate = self._push_estimate
+        if estimate is None or not estimate.running:
+            self._progress_tick_id = None
+            return
+        self._render_push_progress()
+        self._progress_tick_id = self.root.after(500, self._progress_tick)
+
+    def _apply_push_event(self, event: dict) -> None:
+        estimate = self._push_estimate
+        if estimate is None:
+            return
+        kind = event.get("event")
+        index = int(event.get("index") or 0)
+        if kind == "start":
+            estimate.start_step(index)
+        elif kind == "done":
+            estimate.finish_step(index)
+        self._render_push_progress()
+
     def start_push(self) -> None:
         if self.busy:
             self.messagebox.showinfo("Busy", "Wait for the current job to finish.")
@@ -1561,25 +2569,81 @@ class PusherApp:
             return
         names = ", ".join(d.label for d in devices)
         apps = ", ".join(d.path.name for d in debs) or "(whitelist only)"
-        if not self.messagebox.askyesno("Push", f"Install on:\n{names}\n\nApps:\n{apps}"):
+        if not self.messagebox.askyesno(
+            "Push",
+            f"Install on reachable iPads only, up to {PUSH_CONCURRENCY} at a time:\n{names}\n\nApps:\n{apps}",
+        ):
             return
         self.busy = True
+        self._push_estimate = None
+        self._set_progress_line("status", self.progress_status, "Checking which selected iPads are reachable…")
+        self._set_progress_line("ipad", self.progress_ipad, "iPads in flight: —")
+        self._set_progress_line("app", self.progress_app, "Apps in flight: —")
+        self._set_progress_line("steps", self.progress_steps, "Steps: —")
+        self._set_progress_line("eta", self.progress_eta, "Time left: —")
+        self.write_log("Checking which selected iPads are reachable…")
 
         def work() -> None:
+            outcome = {"code": 1, "error": ""}
+
             def ui_log(message: str) -> None:
                 self.root.after(0, lambda m=message: self.write_log(m))
 
+            def ui_progress(event: dict) -> None:
+                copied = dict(event)
+                self.root.after(0, lambda e=copied: self._apply_push_event(e))
+
             try:
-                push(self.fleet, devices, debs, whitelist, dry_run=False, log=ui_log)
+                reachable = reachable_selected(self.fleet, devices, ui_log)
+                if not reachable:
+                    outcome["error"] = "No selected iPad is reachable."
+                    ui_log("ERROR: No selected iPad is reachable.")
+                    return
+                ready = threading.Event()
+
+                def begin() -> None:
+                    self._push_estimate = PushEstimate(
+                        plan_push_steps(reachable, debs, whitelist),
+                        concurrency=PUSH_CONCURRENCY,
+                    )
+                    self._render_push_progress()
+                    self._start_progress_tick()
+                    ready.set()
+
+                self.root.after(0, begin)
+                if not ready.wait(timeout=10):
+                    outcome["error"] = "The progress display did not start."
+                    ui_log("ERROR: The progress display did not start.")
+                    return
+                outcome["code"] = push(
+                    self.fleet,
+                    reachable,
+                    debs,
+                    whitelist,
+                    dry_run=False,
+                    log=ui_log,
+                    progress=ui_progress,
+                )
             except Exception as exc:
+                outcome["error"] = str(exc)
                 ui_log(f"ERROR: {exc}")
             finally:
-                self.root.after(0, self._push_done)
+                self.root.after(0, lambda result=outcome: self._push_done(result))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _push_done(self) -> None:
+    def _push_done(self, outcome: Optional[dict] = None) -> None:
         self.busy = False
+        estimate = self._push_estimate
+        if estimate is not None and estimate.running:
+            error = ""
+            ok = True
+            if outcome:
+                error = str(outcome.get("error") or "")
+                ok = (not error) and int(outcome.get("code") or 0) == 0
+            estimate.finish(ok=ok, error=error)
+            self._stop_progress_tick()
+            self._render_push_progress()
         self.write_log("Ready.")
 
     def run(self) -> None:
@@ -1614,13 +2678,13 @@ If the window cannot start, run these in Terminal:
   python3 "{script}" check
   python3 "{script}" add --name "New iPad" --address <wifi-address> --dry-run
   python3 "{script}" groups
-  python3 "{script}" group --name workshop --device tablet --dry-run
-  python3 "{script}" setup-ssh --device tablet --dry-run
-  python3 "{script}" push --device tablet --deb "/path/to/app.deb"
+  python3 "{script}" group --name workshop --device dan --dry-run
+  python3 "{script}" setup-ssh --device dan --dry-run
+  python3 "{script}" push --device family --deb "/path/to/app.deb"
 
 Use more --device and --deb flags as needed. Groups from the local fleet file
-also work.
-Add --whitelist to update the lockdown profile on iPads that already have it.
+also work, for example: --device family
+Add --whitelist to update Tim's lockdown profile on iPads that already have it.
 Add --dry-run to print the plan without connecting.
 """.strip()
     )
@@ -1640,7 +2704,7 @@ def build_parser() -> argparse.ArgumentParser:
     check = sub.add_parser("check", help="Show which iPads are reachable")
     check.add_argument("--device", action="append", default=[], help="Device name or group")
 
-    push_p = sub.add_parser("push", help="Install selected debs on selected iPads, one at a time")
+    push_p = sub.add_parser("push", help="Install selected debs on selected reachable iPads, up to 4 at a time")
     push_p.add_argument("--device", action="append", default=[], required=True)
     push_p.add_argument("--deb", action="append", default=[])
     push_p.add_argument("--whitelist", action="store_true")
@@ -1707,6 +2771,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.cmd == "push":
         devices = resolve_devices(fleet, args.device)
         debs = resolve_debs(args.deb)
+        if not args.dry_run:
+            devices = reachable_selected(fleet, devices, log_print)
+            if not devices:
+                print("ERROR: No selected iPad is reachable.")
+                return 1
         return push(fleet, devices, debs, args.whitelist, args.dry_run, log_print)
     parser.print_help()
     return 2

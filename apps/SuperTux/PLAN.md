@@ -7,6 +7,7 @@
 - **Images:** `IMG_Load` decodes PNG/JPG via `ImageIO`/`CoreGraphics` and un-premultiplies alpha into 32-bit BGRA. `icon.xpm` is safely skipped (iOS uses `Icon.png`/`Icon@2x.png`).
 - **Audio:** Single `AudioQueue` (22050 Hz stereo 16-bit PCM) mixing 16 WAV SFX channels (`Mix_LoadWAV`/`Mix_PlayChannel`/`Mix_SetPanning`) plus FastTracker II `.mod` (`.xm`) music via single-header `vendor/jar_xm.h`. `credits.ogg` returns a silent handle to save 1.5 MB and avoid Ogg Vorbis decode.
 - **Controls:** Same chrome and placement as Tux Racer: 36pt top bar (time badge, Pause, Parent), ◀ ▶ steer pad, JUMP over DOWN | RUN. UP sits above the steer pad for the world map and menus. Menus stay tappable.
+- **Backtracking:** Ordinary levels scroll both ways, so Tux can walk back as well as forward. Auto-scroll levels stay one-way. Enemies and power-ups left behind stay in place until the camera returns.
 - **Saves:** `HOME` set to `NSDocumentDirectory` before starting `supertux_main` so `~/.supertux/save` persists. `chdir` to bundle `resourcePath` so `./data` resolves.
 - **Level Editor:** Stubbed (`leveleditor_stub.cpp`) so `leveleditor.cpp` is omitted.
 - **Parental controls:** Daily time limit (default 60 min), PIN `1234`, Parent button, lock immediately when time is up. Settings: 30/45/60/90/Unlimited, +15 Min Today, Reset Today, Change PIN.

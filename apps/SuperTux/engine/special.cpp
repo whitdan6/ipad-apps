@@ -28,6 +28,8 @@
 #include "scene.h"
 #include "globals.h"
 #include "player.h"
+#include "world.h"
+#include "level.h"
 #include "sprite_manager.h"
 #include "resources.h"
 
@@ -192,8 +194,11 @@ Upgrade::action(double frame_ratio)
     }
   }
 
-  /* Away from the screen? Kill it! */
+  /* Away from the screen? Kill it, unless the player can walk back. */
   if(base.x < scroll_x - OFFSCREEN_DISTANCE) {
+      Level* level = World::current() ? World::current()->get_level() : 0;
+      if (level && level->back_scrolling && level->hor_autoscroll_speed == 0)
+        return;
       remove_me();
       return;
   }

@@ -1,11 +1,12 @@
 # KidChess (`com.whiting.kidchess`)
 
-Standalone, kid-friendly chess app for jailbroken **iPad mini (iOS 9.3.5, `armv7`)** powered by Lichess's open-source HTTP/NDJSON APIs—with **zero chat, zero DMs, and no external links**.
+Standalone, kid-friendly chess app for jailbroken **iPad mini (iOS 9.3.5, `armv7`)** powered by Lichess's open-source HTTP/NDJSON APIs—with **zero chat, zero DMs, and no external links**. Version **1.2.0**.
 
 ## Features
 - **Play:**
   - **Offline Bots** (*Sunny*, *Sparky*, *Coach*) using a built-in Alpha-Beta engine.
   - **Pass & Play (1 iPad)** and **Local Wi-Fi / Hotspot (`MultipeerConnectivity`)** with 4-digit Game IDs (`#XXXX`), auto-save after every move, and automatic re-host/sync on reconnect.
+  - **Phones & computers:** Host Wi-Fi Game shows a join address and QR code. On the same Wi-Fi or hotspot, scan or open `http://kidchess.local:8089` (or the iPad IP) and play in the browser. iPads still join with Join Wi-Fi Game.
   - **Lichess Stockfish AI (1–8)**, **Community Bots** (`maia1`, `maia5`, custom), **Friend Challenges**, and **Online Rapid/Classical Play** (automatically resumes active Rapid/Classical/Correspondence games on sign-in).
 - **Puzzles:** Lichess Daily Puzzle + themed/leveled puzzles (*Mate in 1*, *Fork*, *Pin*, *Skewer*) with Hint, Retry, and Streak tracking.
 - **Learn (Chess Academy):** Interactive lessons across **Tactics**, **Openings**, **Endgames**, **Basics**, and **Coordinate Trainer**.
@@ -21,9 +22,9 @@ cd "apps/KidChess"
 ./build_deb.sh
 ```
 
-Deploy `KidChess_1.0.0_iphoneos-arm.deb` to all awake iPads:
+Deploy `KidChess_1.2.0_iphoneos-arm.deb` to all awake iPads:
 ```zsh
-DEB="apps/KidChess/KidChess_1.0.0_iphoneos-arm.deb"
+DEB="apps/KidChess/KidChess_1.2.0_iphoneos-arm.deb"
 # FLEET_IPS = local space-separated kid-fleet IPs (not committed)
 for ip in $FLEET_IPS; do
   echo "=== $ip ==="

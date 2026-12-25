@@ -101,6 +101,16 @@ static const CGFloat kTopBarHeight = 36.0;
     self.view = container;
 }
 
+- (void)syncWebViewport {
+    if (!_loaded || !_web) return;
+    CGSize sz = _web.bounds.size;
+    if (sz.width < 2.0 || sz.height < 2.0) return;
+    NSString *js = [NSString stringWithFormat:
+                    @"(function(){window.__wgNativeWidth=%d;window.__wgNativeHeight=%d;if(window.__wgApplyViewport)window.__wgApplyViewport();})()",
+                    (int)sz.width, (int)sz.height];
+    [_web stringByEvaluatingJavaScriptFromString:js];
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGSize sz = self.view.bounds.size;
@@ -112,6 +122,7 @@ static const CGFloat kTopBarHeight = 36.0;
     _lockIcon.frame = CGRectMake(0, cy - 150, sz.width, 90);
     _lockMsg.frame = CGRectMake(40, cy - 52, sz.width - 80, 96);
     _unlockBtn.frame = CGRectMake((sz.width - 240) * 0.5, cy + 68, 240, 56);
+    [self syncWebViewport];
 }
 
 - (void)viewDidLoad {
@@ -131,9 +142,8 @@ static const CGFloat kTopBarHeight = 36.0;
     [UIApplication sharedApplication].idleTimerDisabled = YES;
     if (_loaded) return;
     _loaded = YES;
-    NSString *path = [[NSBundle mainBundle] pathForResource:@"index" ofType:@"html"];
-    if (!path) return;
-    [_web loadRequest:[NSURLRequest requestWithURL:[NSURL fileURLWithPath:path]]];
+    NSURL *localPage = [NSURL URLWithString:@"http://127.0.0.1:8085/?native=1"];
+    [_web loadRequest:[NSURLRequest requestWithURL:localPage]];
 }
 
 - (void)updateTimeUI {
@@ -192,12 +202,38 @@ static const CGFloat kTopBarHeight = 36.0;
     return YES;
 }
 
+- (void)webViewDidFinishLoad:(UIWebView *)webView {
+    [self syncWebViewport];
+}
+
+- (void)webView:(UIWebView *)webView didFailLoadWithError:(NSError *)error {
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"index" ofType:@"html"];
+    if (!path) return;
+    if ([webView.request.URL isFileURL]) return;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL fileURLWithPath:path]]];
+}
+
 - (BOOL)prefersStatusBarHidden {
+    return YES;
+}
+
+- (BOOL)shouldAutorotate {
     return YES;
 }
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
     return UIInterfaceOrientationMaskAll;
+}
+
+- (void)didRotateFromInterfaceOrientation:(UIInterfaceOrientation)fromInterfaceOrientation {
+    [super didRotateFromInterfaceOrientation:fromInterfaceOrientation];
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
+    [self syncWebViewport];
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf syncWebViewport];
+    });
 }
 
 @end
@@ -210,9 +246,11 @@ static const CGFloat kTopBarHeight = 36.0;
     _server = [[WGHttpServer alloc] init];
     [_server startOnPort:8085];
 
-    self.window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    CGRect bounds = [[UIScreen mainScreen] bounds];
+    self.window = [[UIWindow alloc] initWithFrame:bounds];
     self.window.backgroundColor = [UIColor colorWithRed:0.05 green:0.07 blue:0.11 alpha:1.0];
     self.window.rootViewController = [[WGViewController alloc] init];
+    self.window.rootViewController.view.frame = self.window.bounds;
     [self.window makeKeyAndVisible];
     application.idleTimerDisabled = YES;
     return YES;

@@ -5,6 +5,11 @@
 #import "LichessClient.h"
 #import "TimeLimitManager.h"
 #import "LocalMultiplayerManager.h"
+#import "KCWebServer.h"
+#import "KCMDNSResponder.h"
+#import <CoreImage/CoreImage.h>
+
+static const uint16_t kKidChessWebPort = 8089;
 
 typedef NS_ENUM(NSInteger, PlayMode) {
     PlayModeNone = 0,
@@ -14,7 +19,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     PlayModeLichessOnline
 };
 
-@interface PlayViewController () <ChessBoardViewDelegate, LocalMultiplayerDelegate>
+@interface PlayViewController () <ChessBoardViewDelegate, LocalMultiplayerDelegate, KCWebServerDelegate>
 @property (nonatomic, strong) UIView *lobbyView;
 @property (nonatomic, strong) UIView *gameView;
 @property (nonatomic, strong) ChessBoardView *boardView;
@@ -59,6 +64,23 @@ typedef NS_ENUM(NSInteger, PlayMode) {
 @property (nonatomic, assign) NSInteger reviewIndex;
 @property (nonatomic, copy) NSString *reviewResultMessage;
 @property (nonatomic, assign) NSTimeInterval lastPeerPickerRefresh;
+
+@property (nonatomic, strong) KCWebServer *webServer;
+@property (nonatomic, strong) KCMDNSResponder *mdnsResponder;
+@property (nonatomic, strong) UIView *hostWaitView;
+@property (nonatomic, strong) UIImageView *hostQRView;
+@property (nonatomic, strong) UILabel *hostURLLabel;
+@property (nonatomic, strong) UILabel *hostURLSubLabel;
+@property (nonatomic, strong) UILabel *hostWaitTitle;
+@property (nonatomic, assign) BOOL webHostActive;
+@property (nonatomic, assign) BOOL webOpponentActive;
+@property (nonatomic, copy) NSString *webClientId;
+@property (nonatomic, copy) NSString *webPeerName;
+@property (nonatomic, copy) NSString *webGameOverMessage;
+@property (nonatomic, copy) NSString *lastLocalMoveUCI;
+@property (nonatomic, assign) NSTimeInterval lastWebSeen;
+@property (nonatomic, strong) NSTimer *webWatchTimer;
+@property (nonatomic, assign) BOOL webPeerAway;
 @end
 
 @implementation PlayViewController
@@ -78,6 +100,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self stopWebHost];
 }
 
 - (void)buildLobbyView {
@@ -118,8 +141,8 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     // 2. Local 2-Player (Same iPad & Local Wi-Fi / Hotspot)
     UIView *localCard = [self cardFrame:CGRectMake(x, y, w, 130)];
     [self.lobbyView addSubview:localCard];
-    [localCard addSubview:[self cardTitle:@"Play 2-Player Locally (Same iPad or Wi-Fi / Hotspot)" y:12 w:w]];
-    [localCard addSubview:[self cardSub:@"Share one iPad or connect two nearby iPads on the same Wi-Fi/hotspot:" y:38 w:w]];
+    [localCard addSubview:[self cardTitle:@"Play 2-Player Locally (Same iPad, Wi-Fi, or Phone)" y:12 w:w]];
+    [localCard addSubview:[self cardSub:@"Share one iPad, join another iPad, or let a phone/computer scan the host code:" y:38 w:w]];
 
     UIButton *passBtn = [self bigButton:@"Pass & Play (1 iPad)" color:[UIColor colorWithRed:0.12 green:0.56 blue:0.52 alpha:1.0] frame:CGRectMake(20, 68, 196, 46)];
     [passBtn addTarget:self action:@selector(playPassAndPlayTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -303,17 +326,22 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     [TimeLimitManager sharedManager].isGameInProgress = NO;
     [[LichessClient sharedClient] stopGameStream];
     [[LocalMultiplayerManager sharedManager] disconnect];
+    [self stopWebHost];
+    [self hideHostWaitView];
 }
 
 - (void)showGameView {
     self.lobbyView.hidden = YES;
     self.gameView.hidden = NO;
+    [self hideHostWaitView];
     [TimeLimitManager sharedManager].isGameInProgress = YES;
     [self updateGraceBanner];
 }
 
 - (void)beginTrackedGameWithStartFEN:(NSString *)fen {
     self.gameMoveUCIs = [NSMutableArray array];
+    self.lastLocalMoveUCI = nil;
+    self.webGameOverMessage = nil;
     self.reviewStartFEN = fen.length > 0 ? fen : @"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     self.inPostGameReview = NO;
     self.reviewIndex = 0;
@@ -336,6 +364,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     if (uci.length == 0 || self.inPostGameReview) return;
     if (!self.gameMoveUCIs) self.gameMoveUCIs = [NSMutableArray array];
     [self.gameMoveUCIs addObject:uci];
+    self.lastLocalMoveUCI = uci;
 }
 
 - (void)leaveReviewChrome {
@@ -806,20 +835,8 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     LocalMultiplayerManager *lm = [LocalMultiplayerManager sharedManager];
     lm.delegate = self;
     [lm startHostingWithGameId:gid];
-
-    NSString *title = isResume
-        ? [NSString stringWithFormat:@"Resuming Game #%@", gid]
-        : [NSString stringWithFormat:@"Hosting Game #%@", gid];
-    NSString *msg = [NSString stringWithFormat:@"On the other iPad, tap 'Join Wi-Fi Game' and pick Game #%@.\n(Works on Wi-Fi or Personal Hotspot!)", gid];
-
-    self.wifiAlert = [UIAlertController alertControllerWithTitle:title
-                                                           message:msg
-                                                    preferredStyle:UIAlertControllerStyleAlert];
-    [self.wifiAlert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction * _Nonnull action) {
-        [lm disconnect];
-        self.wifiAlert = nil;
-    }]];
-    [self presentViewController:self.wifiAlert animated:YES completion:nil];
+    [self startWebHost];
+    [self showHostWaitViewForGameId:gid isResume:isResume];
 }
 
 - (void)joinWiFiTapped {
@@ -912,6 +929,13 @@ typedef NS_ENUM(NSInteger, PlayMode) {
         [self.wifiAlert dismissViewControllerAnimated:YES completion:nil];
         self.wifiAlert = nil;
     }
+    [self hideHostWaitView];
+    if (isHost && self.webOpponentActive) {
+        [[LocalMultiplayerManager sharedManager] disconnect];
+        [[LocalMultiplayerManager sharedManager] startHostingWithGameId:self.localGameId];
+        [[LocalMultiplayerManager sharedManager] stopDiscovery];
+        return;
+    }
     if (!isHost) {
         self.currentMode = PlayModeLocalWiFi;
         self.opponentLabel.text = [NSString stringWithFormat:@"Syncing with %@...", peerName ?: @"Host"];
@@ -944,6 +968,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
                                                         fen:[self.engine exportFEN]
                                                 hostIsWhite:hostWhite];
     [self saveCurrentLocalWiFiGameWithPeer:peerName];
+    self.webOpponentActive = NO;
 
     self.opponentLabel.text = [NSString stringWithFormat:@"Wi-Fi #%@ vs %@", self.localGameId, peerName ?: @"Friend"];
     self.whiteClockLabel.text = @"";
@@ -991,7 +1016,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     self.capturedView.flipped = self.boardView.flipped;
     [self.capturedView refreshCaptured];
     if (![self checkOfflineGameOver]) {
-        [self saveCurrentLocalWiFiGameWithPeer:[LocalMultiplayerManager sharedManager].connectedPeerName];
+        [self saveCurrentLocalWiFiGameWithPeer:[self localPeerName]];
         BOOL myTurn = (self.engine.sideToMove == self.playerColor);
         self.boardView.interactionEnabledForMoves = myTurn;
         self.statusLabel.text = myTurn ? @"Your turn!" : @"Opponent's turn...";
@@ -1008,6 +1033,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
 
 - (void)localMultiplayerDidDisconnect {
     if (self.inPostGameReview) return;
+    if (self.webOpponentActive) return;
     if (self.currentMode == PlayModeLocalWiFi && [TimeLimitManager sharedManager].isGameInProgress) {
         self.boardView.interactionEnabledForMoves = NO;
         [self saveCurrentLocalWiFiGameWithPeer:[LocalMultiplayerManager sharedManager].connectedPeerName];
@@ -1070,12 +1096,14 @@ typedef NS_ENUM(NSInteger, PlayMode) {
         if (![self.engine makeMoveFrom:fromSq to:toSq promotion:promo]) return;
         NSString *uci = [self uciFrom:fromSq to:toSq promotion:promo];
         [self recordUCIMove:uci];
-        [[LocalMultiplayerManager sharedManager] sendMoveUCI:uci];
+        if (!self.webOpponentActive) {
+            [[LocalMultiplayerManager sharedManager] sendMoveUCI:uci];
+        }
         [self.boardView refreshBoard];
         self.capturedView.flipped = self.boardView.flipped;
         [self.capturedView refreshCaptured];
         if (![self checkOfflineGameOver]) {
-            [self saveCurrentLocalWiFiGameWithPeer:[LocalMultiplayerManager sharedManager].connectedPeerName];
+            [self saveCurrentLocalWiFiGameWithPeer:[self localPeerName]];
             self.boardView.interactionEnabledForMoves = NO;
             self.statusLabel.text = @"Opponent's turn...";
         } else {
@@ -1104,6 +1132,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     else if (res == ChessGameResultStalemate) msg = @"Stalemate - draw!";
     else if (res == ChessGameResultDrawFiftyMove) msg = @"Draw - 50-move rule!";
     else if (res == ChessGameResultDrawInsufficientMaterial) msg = @"Draw - not enough pieces!";
+    self.webGameOverMessage = msg;
     [self enterPostGameReviewWithMessage:msg];
     return YES;
 }
@@ -1116,8 +1145,11 @@ typedef NS_ENUM(NSInteger, PlayMode) {
         NSString *msg = (self.engine.sideToMove == ChessColorWhite) ? @"White resigned." : @"Black resigned.";
         [self enterPostGameReviewWithMessage:msg];
     } else if (self.currentMode == PlayModeLocalWiFi) {
-        [[LocalMultiplayerManager sharedManager] sendResign];
+        if (!self.webOpponentActive) {
+            [[LocalMultiplayerManager sharedManager] sendResign];
+        }
         [self removeSavedLocalWiFiGameId:self.localGameId];
+        self.webGameOverMessage = @"Host resigned.";
         [self enterPostGameReviewWithMessage:@"You resigned."];
     } else if (self.currentMode == PlayModeLichessOnline && self.activeGameId.length > 0) {
         if (self.appliedMoveCount < 2) {
@@ -1150,7 +1182,7 @@ typedef NS_ENUM(NSInteger, PlayMode) {
         [ac addAction:[UIAlertAction actionWithTitle:@"Stay" style:UIAlertActionStyleCancel handler:nil]];
         [ac addAction:[UIAlertAction actionWithTitle:@"Leave" style:UIAlertActionStyleDestructive handler:^(UIAlertAction * _Nonnull action) {
             if (self.currentMode == PlayModeLocalWiFi) {
-                [self saveCurrentLocalWiFiGameWithPeer:[LocalMultiplayerManager sharedManager].connectedPeerName];
+                [self saveCurrentLocalWiFiGameWithPeer:[self localPeerName]];
             }
             [self showLobby];
         }]];
@@ -1164,6 +1196,457 @@ typedef NS_ENUM(NSInteger, PlayMode) {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:msg preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:ac animated:YES completion:nil];
+}
+
+#pragma mark - Phone / computer browser host
+
+- (NSString *)localPeerName {
+    if (self.webOpponentActive) return self.webPeerName.length ? self.webPeerName : @"Phone Player";
+    return [LocalMultiplayerManager sharedManager].connectedPeerName;
+}
+
+- (NSDictionary *)onMainDict:(NSDictionary *(^)(void))block {
+    if ([NSThread isMainThread]) return block() ?: @{};
+    __block NSDictionary *out = nil;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        out = block() ?: @{};
+    });
+    return out;
+}
+
+- (UIImage *)qrCodeForString:(NSString *)text size:(CGFloat)size {
+    NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
+    CIFilter *filter = [CIFilter filterWithName:@"CIQRCodeGenerator"];
+    if (!filter) return nil;
+    [filter setValue:data forKey:@"inputMessage"];
+    [filter setValue:@"M" forKey:@"inputCorrectionLevel"];
+    CIImage *output = filter.outputImage;
+    if (!output) return nil;
+
+    CGRect extent = CGRectIntegral(output.extent);
+    CGFloat scale = MIN(size / CGRectGetWidth(extent), size / CGRectGetHeight(extent));
+    size_t width = (size_t)(CGRectGetWidth(extent) * scale);
+    size_t height = (size_t)(CGRectGetHeight(extent) * scale);
+
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceGray();
+    CGContextRef bitmapRef = CGBitmapContextCreate(NULL, width, height, 8, 0, cs, (CGBitmapInfo)kCGImageAlphaNone);
+    CIContext *context = [CIContext contextWithOptions:nil];
+    CGImageRef bitmapImage = [context createCGImage:output fromRect:extent];
+    CGContextSetInterpolationQuality(bitmapRef, kCGInterpolationNone);
+    CGContextScaleCTM(bitmapRef, scale, scale);
+    CGContextDrawImage(bitmapRef, extent, bitmapImage);
+
+    CGImageRef scaledImage = CGBitmapContextCreateImage(bitmapRef);
+    UIImage *result = [UIImage imageWithCGImage:scaledImage];
+    CGImageRelease(scaledImage);
+    CGImageRelease(bitmapImage);
+    CGContextRelease(bitmapRef);
+    CGColorSpaceRelease(cs);
+    return result;
+}
+
+- (void)buildHostWaitViewIfNeeded {
+    if (self.hostWaitView) return;
+    CGRect bounds = self.view.bounds;
+    self.hostWaitView = [[UIView alloc] initWithFrame:bounds];
+    self.hostWaitView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.hostWaitView.backgroundColor = [UIColor colorWithRed:0.95 green:0.96 blue:0.98 alpha:1.0];
+    self.hostWaitView.hidden = YES;
+    [self.view addSubview:self.hostWaitView];
+
+    CGFloat W = bounds.size.width > 1 ? bounds.size.width : 768;
+    self.hostWaitTitle = [[UILabel alloc] initWithFrame:CGRectMake(24, 18, W - 48, 34)];
+    self.hostWaitTitle.font = [UIFont boldSystemFontOfSize:26];
+    self.hostWaitTitle.textAlignment = NSTextAlignmentCenter;
+    self.hostWaitTitle.textColor = [UIColor colorWithRed:0.12 green:0.16 blue:0.24 alpha:1.0];
+    [self.hostWaitView addSubview:self.hostWaitTitle];
+
+    UIView *urlBox = [[UIView alloc] initWithFrame:CGRectMake(24, 64, W - 48, 168)];
+    urlBox.backgroundColor = [UIColor colorWithRed:0.14 green:0.32 blue:0.58 alpha:1.0];
+    urlBox.layer.cornerRadius = 14;
+    [self.hostWaitView addSubview:urlBox];
+
+    self.hostQRView = [[UIImageView alloc] initWithFrame:CGRectMake(16, 16, 136, 136)];
+    self.hostQRView.backgroundColor = [UIColor whiteColor];
+    self.hostQRView.layer.cornerRadius = 8;
+    self.hostQRView.layer.masksToBounds = YES;
+    self.hostQRView.contentMode = UIViewContentModeScaleAspectFit;
+    [urlBox addSubview:self.hostQRView];
+
+    UILabel *scanHint = [[UILabel alloc] initWithFrame:CGRectMake(168, 18, urlBox.bounds.size.width - 184, 22)];
+    scanHint.textColor = [UIColor colorWithRed:0.90 green:0.95 blue:1.0 alpha:1.0];
+    scanHint.font = [UIFont boldSystemFontOfSize:13];
+    scanHint.text = @"PHONES & COMPUTERS — SCAN QR OR OPEN:";
+    [urlBox addSubview:scanHint];
+
+    self.hostURLLabel = [[UILabel alloc] initWithFrame:CGRectMake(168, 46, urlBox.bounds.size.width - 184, 52)];
+    self.hostURLLabel.textColor = [UIColor whiteColor];
+    self.hostURLLabel.font = [UIFont boldSystemFontOfSize:26];
+    self.hostURLLabel.numberOfLines = 2;
+    self.hostURLLabel.adjustsFontSizeToFitWidth = YES;
+    [urlBox addSubview:self.hostURLLabel];
+
+    self.hostURLSubLabel = [[UILabel alloc] initWithFrame:CGRectMake(168, 104, urlBox.bounds.size.width - 184, 48)];
+    self.hostURLSubLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
+    self.hostURLSubLabel.font = [UIFont systemFontOfSize:15];
+    self.hostURLSubLabel.numberOfLines = 2;
+    self.hostURLSubLabel.adjustsFontSizeToFitWidth = YES;
+    [urlBox addSubview:self.hostURLSubLabel];
+
+    UILabel *ipadHint = [[UILabel alloc] initWithFrame:CGRectMake(36, 250, W - 72, 70)];
+    ipadHint.numberOfLines = 3;
+    ipadHint.textAlignment = NSTextAlignmentCenter;
+    ipadHint.font = [UIFont systemFontOfSize:17];
+    ipadHint.textColor = [UIColor darkGrayColor];
+    ipadHint.tag = 77;
+    [self.hostWaitView addSubview:ipadHint];
+
+    UIButton *cancel = [self bigButton:@"Cancel Hosting" color:[UIColor colorWithRed:0.55 green:0.32 blue:0.32 alpha:1.0] frame:CGRectMake((W - 220) * 0.5, 340, 220, 50)];
+    [cancel addTarget:self action:@selector(cancelHostingTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.hostWaitView addSubview:cancel];
+}
+
+- (void)refreshHostJoinBanner {
+    NSString *ip = [KCWebServer localIPAddress];
+    BOOL ok = self.webServer.isRunning;
+    if (ok && ip) {
+        NSString *ipURL = [NSString stringWithFormat:@"http://%@:%u", ip, (unsigned)kKidChessWebPort];
+        self.hostQRView.image = [self qrCodeForString:ipURL size:240.0];
+        if (self.mdnsResponder.isRunning) {
+            self.hostURLLabel.text = [NSString stringWithFormat:@"http://kidchess.local:%u", (unsigned)kKidChessWebPort];
+            self.hostURLSubLabel.text = [NSString stringWithFormat:@"Or by IP:  %@\nSame Wi-Fi or Hotspot", ipURL];
+        } else {
+            self.hostURLLabel.text = ipURL;
+            self.hostURLSubLabel.text = @"Same Wi-Fi or Hotspot\nScan the QR code or type the address.";
+        }
+    } else if (ok) {
+        self.hostQRView.image = nil;
+        self.hostURLLabel.text = @"Connect to Wi-Fi or Hotspot";
+        self.hostURLSubLabel.text = [NSString stringWithFormat:@"Web server ready on port %u once connected", (unsigned)kKidChessWebPort];
+    } else {
+        self.hostQRView.image = nil;
+        self.hostURLLabel.text = @"iPad join still works";
+        self.hostURLSubLabel.text = [NSString stringWithFormat:@"Web port %u unavailable right now", (unsigned)kKidChessWebPort];
+    }
+}
+
+- (void)showHostWaitViewForGameId:(NSString *)gid isResume:(BOOL)isResume {
+    [self buildHostWaitViewIfNeeded];
+    self.hostWaitTitle.text = isResume
+        ? [NSString stringWithFormat:@"Resuming Game #%@", gid]
+        : [NSString stringWithFormat:@"Hosting Game #%@", gid];
+    UILabel *ipadHint = (UILabel *)[self.hostWaitView viewWithTag:77];
+    ipadHint.text = [NSString stringWithFormat:@"Other iPads: tap Join Wi-Fi Game and pick Game #%@.\nPhones and computers: scan the QR or open the address.\nKeep this iPad awake on the same Wi-Fi or hotspot.", gid];
+    [self refreshHostJoinBanner];
+    self.hostWaitView.hidden = NO;
+    [self.view bringSubviewToFront:self.hostWaitView];
+}
+
+- (void)hideHostWaitView {
+    self.hostWaitView.hidden = YES;
+}
+
+- (void)cancelHostingTapped {
+    [[LocalMultiplayerManager sharedManager] disconnect];
+    [self stopWebHost];
+    [self hideHostWaitView];
+    self.localGameId = nil;
+    self.pendingResumeFEN = nil;
+    self.webOpponentActive = NO;
+    self.webClientId = nil;
+}
+
+- (void)startWebHost {
+    [self stopWebHost];
+    self.webHostActive = YES;
+    self.webOpponentActive = NO;
+    self.webClientId = nil;
+    self.webPeerName = nil;
+    self.webPeerAway = NO;
+    self.lastWebSeen = 0;
+    self.webServer = [[KCWebServer alloc] initWithPort:kKidChessWebPort];
+    self.webServer.delegate = self;
+    BOOL ok = [self.webServer start];
+    NSString *ip = [KCWebServer localIPAddress];
+    if (ok && ip) {
+        self.mdnsResponder = [[KCMDNSResponder alloc] initWithHostname:@"kidchess" ipAddress:ip];
+        [self.mdnsResponder start];
+    }
+    [self.webWatchTimer invalidate];
+    self.webWatchTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 target:self selector:@selector(webWatchTick) userInfo:nil repeats:YES];
+}
+
+- (void)stopWebHost {
+    [self.webWatchTimer invalidate];
+    self.webWatchTimer = nil;
+    [self.mdnsResponder stop];
+    self.mdnsResponder = nil;
+    self.webServer.delegate = nil;
+    [self.webServer stop];
+    self.webServer = nil;
+    self.webHostActive = NO;
+    self.webPeerAway = NO;
+}
+
+- (void)webWatchTick {
+    if (!self.webHostActive) return;
+    if (self.hostWaitView && !self.hostWaitView.hidden) {
+        [self refreshHostJoinBanner];
+    }
+    if (!self.webOpponentActive || self.inPostGameReview) return;
+    if (self.lastWebSeen <= 0) return;
+    NSTimeInterval age = [[NSDate date] timeIntervalSince1970] - self.lastWebSeen;
+    if (age > 10.0) {
+        if (!self.webPeerAway) {
+            self.webPeerAway = YES;
+            self.boardView.interactionEnabledForMoves = NO;
+            [self saveCurrentLocalWiFiGameWithPeer:[self localPeerName]];
+            self.statusLabel.text = @"Phone disconnected - reopen the same address to resume.";
+        }
+    } else if (self.webPeerAway) {
+        self.webPeerAway = NO;
+        BOOL myTurn = (self.engine.sideToMove == self.playerColor);
+        self.boardView.interactionEnabledForMoves = myTurn;
+        self.statusLabel.text = myTurn ? @"Your turn!" : @"Opponent's turn...";
+    }
+}
+
+- (void)startWebOpponentGameWithName:(NSString *)peerName {
+    self.webOpponentActive = YES;
+    self.webPeerName = peerName.length ? peerName : @"Phone Player";
+    self.webPeerAway = NO;
+    self.lastWebSeen = [[NSDate date] timeIntervalSince1970];
+    [[LocalMultiplayerManager sharedManager] stopDiscovery];
+
+    self.currentMode = PlayModeLocalWiFi;
+    BOOL hostWhite = self.pendingResumeFEN ? self.pendingHostIsWhite : YES;
+    if (self.pendingResumeFEN.length > 0) {
+        [self.engine loadFEN:self.pendingResumeFEN];
+    } else {
+        [self.engine resetToStartingPosition];
+    }
+    self.pendingResumeFEN = nil;
+    [self beginTrackedGameWithStartFEN:[self.engine exportFEN]];
+
+    self.playerColor = hostWhite ? ChessColorWhite : ChessColorBlack;
+    self.boardView.engine = self.engine;
+    self.boardView.flipped = !hostWhite;
+    self.boardView.allowedSide = self.playerColor;
+    BOOL myTurn = (self.engine.sideToMove == self.playerColor);
+    self.boardView.interactionEnabledForMoves = myTurn;
+    [self.boardView refreshBoard];
+    self.capturedView.flipped = self.boardView.flipped;
+    [self.capturedView refreshCaptured];
+
+    [self saveCurrentLocalWiFiGameWithPeer:self.webPeerName];
+
+    self.opponentLabel.text = [NSString stringWithFormat:@"Wi-Fi #%@ vs %@", self.localGameId, self.webPeerName];
+    self.whiteClockLabel.text = @"";
+    self.blackClockLabel.text = @"";
+    self.statusLabel.text = myTurn ? @"Your turn!" : @"Opponent's turn...";
+    self.resignBtn.enabled = YES;
+    self.resignBtn.alpha = 1.0;
+    [self showGameView];
+}
+
+- (NSString *)guestColorLetter {
+    BOOL hostWhite = (self.playerColor == ChessColorWhite);
+    if (self.currentMode != PlayModeLocalWiFi && self.pendingResumeFEN) {
+        hostWhite = self.pendingHostIsWhite;
+    } else if (self.currentMode != PlayModeLocalWiFi) {
+        hostWhite = YES;
+    }
+    return hostWhite ? @"b" : @"w";
+}
+
+- (NSDictionary *)webStateDictionaryForClient:(NSString *)clientId {
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    d[@"ok"] = @YES;
+    d[@"gameId"] = self.localGameId ?: @"";
+    d[@"lastMove"] = self.lastLocalMoveUCI ?: @"";
+    BOOL sameClient = (clientId.length > 0 && [clientId isEqualToString:self.webClientId]);
+    BOOL ipadTaken = [LocalMultiplayerManager sharedManager].isConnected;
+    BOOL hostWaiting = self.webHostActive && !self.webOpponentActive && !ipadTaken && self.currentMode != PlayModeLocalWiFi;
+
+    if (hostWaiting) {
+        d[@"status"] = @"waiting";
+        d[@"fen"] = self.pendingResumeFEN.length ? self.pendingResumeFEN : @"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        d[@"guestColor"] = self.pendingResumeFEN ? (self.pendingHostIsWhite ? @"b" : @"w") : @"b";
+        d[@"yourTurn"] = @NO;
+        d[@"canPlay"] = @YES;
+        d[@"message"] = @"Joined. Waiting for the game to start...";
+        return d;
+    }
+
+    if (ipadTaken && !self.webOpponentActive) {
+        d[@"status"] = @"watching";
+        d[@"fen"] = [self.engine exportFEN] ?: @"";
+        d[@"guestColor"] = @"b";
+        d[@"yourTurn"] = @NO;
+        d[@"canPlay"] = @NO;
+        d[@"message"] = @"Two iPads are already playing this game.";
+        return d;
+    }
+
+    if (!self.webOpponentActive) {
+        d[@"status"] = @"waiting";
+        d[@"fen"] = @"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        d[@"guestColor"] = @"b";
+        d[@"yourTurn"] = @NO;
+        d[@"canPlay"] = @NO;
+        d[@"message"] = @"Ask the iPad to tap Host Wi-Fi Game.";
+        return d;
+    }
+
+    if (sameClient) {
+        self.lastWebSeen = [[NSDate date] timeIntervalSince1970];
+    }
+
+    d[@"fen"] = [self.engine exportFEN] ?: @"";
+    d[@"guestColor"] = [self guestColorLetter];
+    d[@"canPlay"] = @(sameClient);
+    BOOL guestWhite = [[self guestColorLetter] isEqualToString:@"w"];
+    ChessColor guestSide = guestWhite ? ChessColorWhite : ChessColorBlack;
+    BOOL guestTurn = (self.engine.sideToMove == guestSide);
+
+    if (self.inPostGameReview || self.webGameOverMessage.length > 0) {
+        d[@"status"] = @"over";
+        d[@"yourTurn"] = @NO;
+        NSString *msg = self.webGameOverMessage.length ? self.webGameOverMessage : (self.reviewResultMessage ?: @"Game over");
+        if ([msg isEqualToString:@"You resigned."]) msg = @"Host resigned.";
+        if ([msg isEqualToString:@"Opponent resigned! You win!"]) msg = @"You resigned.";
+        d[@"message"] = msg;
+        return d;
+    }
+
+    d[@"status"] = @"playing";
+    d[@"yourTurn"] = @(sameClient && guestTurn && !self.webPeerAway);
+    if (!sameClient) {
+        d[@"message"] = @"This game already has a phone or computer player.";
+        d[@"canPlay"] = @NO;
+        d[@"yourTurn"] = @NO;
+    } else if (self.webPeerAway) {
+        d[@"message"] = @"Reconnected. Waiting...";
+        d[@"yourTurn"] = @(guestTurn);
+    } else if (guestTurn) {
+        d[@"message"] = @"Your turn!";
+    } else {
+        d[@"message"] = @"Host is thinking...";
+    }
+    return d;
+}
+
+- (NSDictionary *)webServerCurrentStateForClient:(NSString *)clientId {
+    return [self onMainDict:^NSDictionary *{
+        return [self webStateDictionaryForClient:clientId];
+    }];
+}
+
+- (NSDictionary *)webServerJoinName:(NSString *)playerName clientId:(NSString *)clientId {
+    return [self onMainDict:^NSDictionary *{
+        if (!self.webHostActive) {
+            return @{@"ok": @NO, @"error": @"Host is not ready.", @"message": @"Ask the iPad to tap Host Wi-Fi Game.", @"status": @"waiting", @"canPlay": @NO, @"yourTurn": @NO, @"fen": @"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", @"guestColor": @"b", @"gameId": @""};
+        }
+        if ([LocalMultiplayerManager sharedManager].isConnected && !self.webOpponentActive) {
+            return [self webStateDictionaryForClient:clientId];
+        }
+        if (self.webOpponentActive) {
+            if (clientId.length && [clientId isEqualToString:self.webClientId]) {
+                self.lastWebSeen = [[NSDate date] timeIntervalSince1970];
+                self.webPeerAway = NO;
+                return [self webStateDictionaryForClient:clientId];
+            }
+            NSMutableDictionary *taken = [[self webStateDictionaryForClient:clientId] mutableCopy];
+            taken[@"ok"] = @NO;
+            taken[@"canPlay"] = @NO;
+            taken[@"yourTurn"] = @NO;
+            taken[@"message"] = @"This game already has a phone or computer player.";
+            return taken;
+        }
+        NSString *seatId = clientId;
+        if (seatId.length == 0) seatId = [NSString stringWithFormat:@"w%.0f", [[NSDate date] timeIntervalSince1970]];
+        self.webClientId = seatId;
+        [self startWebOpponentGameWithName:playerName];
+        return [self webStateDictionaryForClient:seatId];
+    }];
+}
+
+- (NSDictionary *)webServerLegalFrom:(NSString *)fromSq clientId:(NSString *)clientId {
+    return [self onMainDict:^NSDictionary *{
+        if (!self.webOpponentActive || ![clientId isEqualToString:self.webClientId] || self.inPostGameReview) {
+            return @{@"ok": @NO, @"dests": @[]};
+        }
+        int sq = [ChessEngine squareFromAlgebraic:fromSq];
+        if (sq < 0 || sq > 63) return @{@"ok": @NO, @"dests": @[]};
+        NSArray *nums = [self.engine legalDestinationsFromSquare:sq];
+        NSMutableArray *dests = [NSMutableArray array];
+        for (NSNumber *n in nums) {
+            [dests addObject:[ChessEngine algebraicFromSquare:n.intValue]];
+        }
+        return @{@"ok": @YES, @"dests": dests};
+    }];
+}
+
+- (NSDictionary *)webServerMoveUCI:(NSString *)uci clientId:(NSString *)clientId {
+    return [self onMainDict:^NSDictionary *{
+        if (!self.webOpponentActive || ![clientId isEqualToString:self.webClientId]) {
+            NSMutableDictionary *bad = [[self webStateDictionaryForClient:clientId] mutableCopy];
+            bad[@"ok"] = @NO;
+            bad[@"error"] = @"Not your game.";
+            return bad;
+        }
+        if (self.inPostGameReview || self.currentMode != PlayModeLocalWiFi) {
+            return [self webStateDictionaryForClient:clientId];
+        }
+        BOOL guestWhite = [[self guestColorLetter] isEqualToString:@"w"];
+        ChessColor guestSide = guestWhite ? ChessColorWhite : ChessColorBlack;
+        if (self.engine.sideToMove != guestSide) {
+            NSMutableDictionary *wait = [[self webStateDictionaryForClient:clientId] mutableCopy];
+            wait[@"ok"] = @NO;
+            wait[@"error"] = @"Wait for your turn.";
+            return wait;
+        }
+        NSArray *legal = [self.engine allLegalUCIMoves];
+        if (![legal containsObject:uci]) {
+            NSMutableDictionary *bad = [[self webStateDictionaryForClient:clientId] mutableCopy];
+            bad[@"ok"] = @NO;
+            bad[@"error"] = @"Illegal move.";
+            bad[@"message"] = @"That move is not allowed.";
+            return bad;
+        }
+        if (![self.engine makeUCIMove:uci]) {
+            NSMutableDictionary *bad = [[self webStateDictionaryForClient:clientId] mutableCopy];
+            bad[@"ok"] = @NO;
+            return bad;
+        }
+        [self recordUCIMove:uci];
+        [self.boardView refreshBoard];
+        self.capturedView.flipped = self.boardView.flipped;
+        [self.capturedView refreshCaptured];
+        self.lastWebSeen = [[NSDate date] timeIntervalSince1970];
+        self.webPeerAway = NO;
+        if (![self checkOfflineGameOver]) {
+            [self saveCurrentLocalWiFiGameWithPeer:[self localPeerName]];
+            BOOL myTurn = (self.engine.sideToMove == self.playerColor);
+            self.boardView.interactionEnabledForMoves = myTurn;
+            self.statusLabel.text = myTurn ? @"Your turn!" : @"Opponent's turn...";
+        } else {
+            [self removeSavedLocalWiFiGameId:self.localGameId];
+        }
+        return [self webStateDictionaryForClient:clientId];
+    }];
+}
+
+- (NSDictionary *)webServerResignClientId:(NSString *)clientId {
+    return [self onMainDict:^NSDictionary *{
+        if (!self.webOpponentActive || ![clientId isEqualToString:self.webClientId] || self.inPostGameReview) {
+            return [self webStateDictionaryForClient:clientId];
+        }
+        [self removeSavedLocalWiFiGameId:self.localGameId];
+        self.webGameOverMessage = @"Opponent resigned! You win!";
+        [self enterPostGameReviewWithMessage:@"Opponent resigned! You win!"];
+        return [self webStateDictionaryForClient:clientId];
+    }];
 }
 
 @end

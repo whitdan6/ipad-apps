@@ -193,6 +193,7 @@ Tux::Tux(WorldMap* worldmap_)
   tile_pos.y = worldmap->get_start_y();
   direction = D_NONE;
   input_direction = D_NONE;
+  back_direction = D_NONE;
 }
 
 Tux::~Tux()

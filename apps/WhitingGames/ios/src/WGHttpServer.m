@@ -1,6 +1,8 @@
 #import "WGHttpServer.h"
 #import <JavaScriptCore/JavaScriptCore.h>
 #import <AudioToolbox/AudioToolbox.h>
+#import <UIKit/UIKit.h>
+#import <CoreImage/CoreImage.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -260,8 +262,29 @@
     NSString *query = pathQuery.count > 1 ? pathQuery[1] : @"";
 
     if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/api/info"]) {
-        NSString *json = [NSString stringWithFormat:@"{\"hostIp\":\"%@\",\"port\":%u}", [WGHttpServer localWiFiIPAddress], _port];
+        NSString *ip = [WGHttpServer localWiFiIPAddress];
+        NSString *json = [NSString stringWithFormat:@"{\"hostIp\":\"%@\",\"port\":%u,\"joinUrl\":\"http://%@:%u/\"}", ip, _port, ip, _port];
         [self sendJson:fd status:@"200 OK" json:json];
+    } else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/api/qr.png"]) {
+        NSString *code = @"";
+        for (NSString *kv in [query componentsSeparatedByString:@"&"]) {
+            if ([kv hasPrefix:@"code="]) {
+                code = [[kv substringFromIndex:5] uppercaseString];
+            }
+        }
+        NSString *joinUrl = [NSString stringWithFormat:@"http://%@:%u/", [WGHttpServer localWiFiIPAddress], _port];
+        if (code.length == 4) {
+            joinUrl = [joinUrl stringByAppendingFormat:@"?code=%@", code];
+        }
+        __block NSData *png = nil;
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            png = [self qrPngForString:joinUrl size:240.0];
+        });
+        if (png.length) {
+            [self sendResponse:fd status:@"200 OK" contentType:@"image/png" body:png];
+        } else {
+            [self sendResponse:fd status:@"500 Internal Server Error" contentType:@"text/plain" body:[@"QR unavailable" dataUsingEncoding:NSUTF8StringEncoding]];
+        }
     } else if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/api/notifyTurn"]) {
         dispatch_async(dispatch_get_main_queue(), ^{
             AudioServicesPlaySystemSound(kSystemSoundID_Vibrate);
@@ -330,6 +353,39 @@
     }
 
     close(fd);
+}
+
+- (NSData *)qrPngForString:(NSString *)text size:(CGFloat)size {
+    NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
+    CIFilter *filter = [CIFilter filterWithName:@"CIQRCodeGenerator"];
+    if (!filter) return nil;
+    [filter setValue:data forKey:@"inputMessage"];
+    [filter setValue:@"M" forKey:@"inputCorrectionLevel"];
+    CIImage *output = filter.outputImage;
+    if (!output) return nil;
+
+    CGRect extent = CGRectIntegral(output.extent);
+    CGFloat scale = MIN(size / CGRectGetWidth(extent), size / CGRectGetHeight(extent));
+    size_t width = (size_t)(CGRectGetWidth(extent) * scale);
+    size_t height = (size_t)(CGRectGetHeight(extent) * scale);
+    if (width < 1 || height < 1) return nil;
+
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceGray();
+    CGContextRef bitmapRef = CGBitmapContextCreate(NULL, width, height, 8, 0, cs, (CGBitmapInfo)kCGImageAlphaNone);
+    CIContext *context = [CIContext contextWithOptions:nil];
+    CGImageRef bitmapImage = [context createCGImage:output fromRect:extent];
+    CGContextSetInterpolationQuality(bitmapRef, kCGInterpolationNone);
+    CGContextScaleCTM(bitmapRef, scale, scale);
+    CGContextDrawImage(bitmapRef, extent, bitmapImage);
+
+    CGImageRef scaledImage = CGBitmapContextCreateImage(bitmapRef);
+    UIImage *image = [UIImage imageWithCGImage:scaledImage];
+    NSData *png = UIImagePNGRepresentation(image);
+    CGImageRelease(scaledImage);
+    CGImageRelease(bitmapImage);
+    CGContextRelease(bitmapRef);
+    CGColorSpaceRelease(cs);
+    return png;
 }
 
 - (NSString *)callEngine:(NSString *)fnName arg:(NSString *)arg {

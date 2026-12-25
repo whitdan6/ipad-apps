@@ -14,7 +14,9 @@ python3 "mac-tools/iPad App Pusher/ipad_pusher.py"
 
 Or use [`iPad App Pusher.command`](../iPad%20App%20Pusher.command).
 
-The window lists iPads from the local fleet file, checks which ones are reachable, and installs the selected `.deb` files **one iPad at a time** with the Mac SSH key (`~/.ssh/id_rsa`). After each iPad, it runs `uicache` as `mobile`.
+The window lists iPads from the local fleet file. Each row shows the iPad name, the last number of its saved address, and whether it is reachable or offline. The window installs the selected `.deb` files on the selected reachable iPads, **up to 4 at a time**, with the Mac SSH key (`~/.ssh/id_rsa`). Each iPad still does its own steps in order: that iPad's installs, then `uicache` as `mobile`, then the lockdown profile if that option is on. Offline selected iPads are skipped.
+
+During a push, the window shows which iPads and apps are in flight, a progress bar, and an estimated time remaining.
 
 Optional: **Also update the lockdown whitelist** adds the selected apps to `kid-ipad.mobileconfig` and refreshes the profile only on iPads that already have `local.ipad.lockdown.test`.
 
@@ -25,6 +27,22 @@ Optional: **Also update the lockdown whitelist** adds the selected apps to `kid-
 3. Save the iPad. The name and address are stored only in the local fleet file.
 
 If the iPad is on, SSH setup can copy `~/.ssh/id_rsa.pub` to the iPad. The tool asks for the iPad root password once when that key is not already accepted.
+
+## Change an iPad address
+
+1. Check one iPad in the list.
+2. Click **Change address…**.
+3. Type the new Wi-Fi address, then OK.
+
+The new address is saved in the local fleet file. This does not contact the iPad.
+
+## Make a group
+
+Groups are stored only in the local fleet file.
+
+1. Click **New group…**, type a group name, then OK.
+2. Check the iPads that belong in the group, then save the group.
+3. Click the group button to select those iPads, pick the `.deb` files, then click **Push**.
 
 ## Command line
 

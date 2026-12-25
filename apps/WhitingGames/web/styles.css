@@ -6,6 +6,9 @@
 html, body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   background: #0d131c;
   color: #eef3fa;
   font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -63,6 +66,7 @@ input[type="text"] {
 }
 
 .shell {
+  width: 100%;
   max-width: 980px;
   margin: 0 auto;
   padding: 12px 14px 24px 14px;
@@ -75,6 +79,51 @@ input[type="text"] {
   border: 1px solid #26344a;
   border-radius: 14px;
   margin-bottom: 12px;
+}
+
+.join-card {
+  overflow: hidden;
+  background: #123524;
+  border: 1px solid #2f9e62;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.join-qr {
+  float: left;
+  width: 112px;
+  height: 112px;
+  background: #ffffff;
+  border-radius: 8px;
+  margin-right: 12px;
+}
+
+.join-copy {
+  overflow: hidden;
+  padding-top: 4px;
+}
+
+.join-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #bbf7d0;
+  margin: 0 0 6px 0;
+}
+
+.join-url {
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+  word-wrap: break-word;
+  margin: 0 0 6px 0;
+}
+
+.join-help {
+  font-size: 14px;
+  color: #d1fae5;
+  margin: 0;
 }
 
 .topbar-title {
@@ -542,4 +591,126 @@ body.light .fw-card {
   background: #f1f5f9;
   border-color: #cbd5e1;
   color: #0f172a;
+}
+
+body.light .join-card {
+  background: #ecfdf3;
+  border-color: #16a34a;
+}
+
+body.light .join-kicker,
+body.light .join-help {
+  color: #166534;
+}
+
+body.light .join-url {
+  color: #14532d;
+}
+
+/* iPad portrait: 768pt wide under the parental bar */
+@media (max-width: 800px) {
+  .shell {
+    padding: 8px 10px 16px 10px;
+  }
+
+  .topbar-title {
+    font-size: 18px;
+    line-height: 32px;
+  }
+
+  .game-tile {
+    width: 48%;
+  }
+
+  .flixx-cell {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+
+  .flixx-row-label {
+    font-size: 12px;
+    padding: 6px 6px !important;
+  }
+
+  .fw-card {
+    width: 96px;
+  }
+
+  .fw-col {
+    min-width: 56px;
+    padding: 8px 2px;
+  }
+
+  .join-url {
+    font-size: 18px;
+  }
+}
+
+/* Phones joining the host page */
+@media (max-width: 520px) {
+  .shell {
+    padding: 8px 8px 16px 8px;
+  }
+
+  .game-tile {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .topbar-title,
+  .topbar-right {
+    float: none;
+    display: block;
+    line-height: 28px;
+  }
+
+  .join-qr {
+    float: none;
+    display: block;
+    margin: 0 auto 10px auto;
+  }
+
+  .flylo-card {
+    width: 54px;
+    height: 64px;
+    line-height: 60px;
+    font-size: 18px;
+    margin: 3px;
+  }
+
+  .flixx-cell {
+    width: 30px;
+    height: 34px;
+    min-height: 34px;
+    font-size: 13px;
+  }
+
+  .fw-card {
+    width: 30%;
+    min-width: 88px;
+  }
+
+  .fw-col {
+    width: 17%;
+    min-width: 48px;
+    font-size: 11px;
+  }
+
+  .fw-col-val {
+    font-size: 18px;
+  }
+
+  .glum-card {
+    min-width: 48px;
+    height: 64px;
+    line-height: 60px;
+    font-size: 16px;
+    margin: 3px;
+  }
+
+  .join-url {
+    font-size: 16px;
+  }
 }

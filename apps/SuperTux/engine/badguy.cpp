@@ -29,6 +29,7 @@
 #include "scene.h"
 #include "screen.h"
 #include "world.h"
+#include "level.h"
 #include "tile.h"
 #include "resources.h"
 #include "sprite_manager.h"
@@ -669,10 +670,15 @@ BadGuy::action_snowball(double frame_ratio)
 void
 BadGuy::action(double frame_ratio)
 {
-  // Remove if it's far off the screen:
+  // Remove if it's far off the left of the screen. With back scrolling
+  // the player can walk back, so keep the enemy and pause it until the
+  // camera returns.
   if (base.x < scroll_x - OFFSCREEN_DISTANCE)
     {
-      remove_me();                                                
+      Level* level = World::current() ? World::current()->get_level() : 0;
+      if (level && level->back_scrolling && level->hor_autoscroll_speed == 0)
+        return;
+      remove_me();
       return;
     }
 
