@@ -43,9 +43,5 @@
 *.swp
 *~
 
-# Starlight Hill baked mountain archive (~92 MB, too large for GitHub's 50 MB warning / 100 MB limit).
-# Regenerate with: cd apps/StarlightHill && npm ci --prefix tools && node tools/bake.cjs
-apps/StarlightHill/Resources/Art/Mountain.bin
-
 # Local secrets
 **/Secrets.plist

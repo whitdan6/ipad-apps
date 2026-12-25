@@ -143,19 +143,7 @@ Read this file first before compiling, packaging, or deploying any app for prima
 - **Features:** Landscape downhill racing with Touch or Tilt controls, and `TimeLimitManager` + Parent PIN (`1234` default). If the daily limit expires during a race, the current run can finish before the lock screen appears.
 - **Memory gotcha:** Upstream `CImage::LoadPng` allocated a square power-of-two buffer for course heightmaps (`elev.png`, `terrain.png`, `trees.png`), which could reach 64 MB each on the 512 MB iPad. The iOS loader decodes exact RGBA pixels with `lodepng` and squares only textures that need it.
 
-## 8. Kid iPad lockdown / declutter (`lockdown/`)
-
-This is the “declutter the home screen” work (not a SpringBoard cleaner UI). It installs an Apple **Restrictions** configuration profile that **whitelists** only Clock, Camera, Photo Booth, Photos, and the developed apps, and blocks Safari, account changes, and Erase All Content.
-
-- **Profile:** `lockdown/kid-ipad.mobileconfig` (`PayloadIdentifier` `local.ipad.lockdown.test`)
-  - Allows: `com.apple.mobiletimer`, `com.apple.camera`, `com.apple.Photo-Booth`, `com.apple.mobileslideshow`, `com.whiting.kidchess`, `com.whiting.kidcoloring`, `com.dwhiting.legacyplex`, `com.whiting.p1scontroller`, `com.whiting.voltob`, `com.browens.games`, `com.dwhiting.whitinggames`, `com.example.flutterGames`, `com.whiting.arcadegames`, `com.whiting.supertux`, `com.whiting.tuxracer`, `com.whiting.jumpnbump`
-  - Blocks: Safari, account modification, erase content & settings
-- **CLI installer:** `lockdown/profiletool/` — jailbreak helper that talks to private `ManagedConfiguration` (`MCProfileConnection`) to `list` / `install <file>` / `remove <identifier>`
-- **Build:** `cd lockdown/profiletool && SDK=/path/to/iPhoneOS14.5.sdk ./build.sh` → `build/profiletool` (`ldid` + `com.apple.managedconfiguration.profiled-access`)
-- **Use (on device over SSH):** copy `profiletool` + `.mobileconfig`, then `./profiletool install kid-ipad.mobileconfig`. Unlock the iPad when launching apps; `PayloadRemovalDisallowed` is **false** so it can be removed with `./profiletool remove local.ipad.lockdown.test`.
-- **Risks:** whitelist hides every other app (Settings, Cydia/Sileo, Filza, SSH clients, etc.) until the profile is removed — keep SSH root access and a removal plan before installing on a kid device. Editing the whitelist requires reinstalling the profile. Test profile IDs use `local.ipad.lockdown.test*` (not MDM-signed).
-
-## 9. Flutter on iOS 9.3.5 / armv7 (`flutter-ios9/`)
+## 8. Flutter on iOS 9.3.5 / armv7 (`flutter-ios9/`)
 
 Prototype path to run **current Flutter** (master / 3.47.2 lineage) on the iPad mini 1. Plan + status: [`docs/flutter-ios9-plan.md`](flutter-ios9-plan.md).
 
@@ -167,6 +155,6 @@ Prototype path to run **current Flutter** (master / 3.47.2 lineage) on the iPad 
 | App | `flutter-ios9/whiting-games/` | Builds `WhitingGamesFlutter.app` (`com.example.flutterGames`); SSH `install.sh` (not `.deb` yet) |
 
 - **Game:** Whiting Games (Flylo / friends) as a Flutter app — **online play works**; offline rounds + computer players **not done**.
-- **Status:** prototype / engineering proof that runs on device (counter @ 60 fps, ~35 MB; Flylo frame gaps OK). **Not shippable** for kid fleet until offline/bots, packaging (`.deb` or clear install), memory/perf pass, and lockdown whitelist stay aligned.
+- **Status:** prototype / engineering proof that runs on device (counter @ 60 fps, ~35 MB; Flylo frame gaps OK). **Not shippable** for kid fleet until offline/bots, packaging (`.deb` or clear install), and a memory/perf pass.
 - **Toolchain constraints:** armv7-only; AOT release only (no hot reload/JIT); OpenGL ES 2 Impeller (no Metal); system partition ~100 MB free — keep large payloads off `/`; thrash glyph atlas sizing; 32-bit iOS ABI quirks for Dart↔C (`test/abi.dart`).
 - **Do not** treat stock Flutter/`flutter build ios` as sufficient — use the forked engine + scripts under `flutter-ios9/`.

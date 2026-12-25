@@ -14,7 +14,7 @@ I brought that retired iPad platform back into use as a small app and device-man
 - `.deb` packaging that iOS 9 `dpkg` will accept.
 - A Mac installer that pushes those packages over SSH.
 - Learning apps, games, a 3D printer kiosk, a Plex client, and a Chevy Volt OBD gauge app.
-- Optional daily time limits and a Restrictions whitelist for shared devices.
+- Optional daily time limits for shared devices.
 
 Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) and [`docs/LESSONS.md`](docs/LESSONS.md).
 
@@ -22,7 +22,6 @@ Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) 
 
 | App | What it does |
 |-----|----------------|
-| [Starlight Hill](apps/StarlightHill/) | Native SceneKit sledding game created by [@Browens5](https://github.com/Browens5), with local play and online rooms |
 | [Kids Studio](apps/KidColoring/) | Native coloring, letter tracing, speech, and mazes |
 | [KidChess](apps/KidChess/) | Chess app with offline bots, local Wi-Fi play, puzzles, lessons, and a Lichess client with no chat |
 | [Games](apps/Games/) | HTML5 game shelf in a `UIWebView`, including Dragon Hop, Flamingo Run, Penguin Maze, and Eagle Dive |
@@ -44,7 +43,6 @@ Several games and learning apps include a parent PIN and a daily time limit. A p
 |------|----------------|
 | [iPad App Pusher](mac-tools/iPad%20App%20Pusher/) | Mac window and command-line tool that installs built `.deb` files over SSH, up to 4 iPads at a time |
 | [app-creator](app-creator/) | Scaffolds a new native app or HTML5 game, checks the iOS 9 build rules, and can deploy a package |
-| [lockdown](lockdown/) | Restrictions profile and `profiletool` helper by [@TimWhiting](https://github.com/TimWhiting) that whitelist chosen apps and hide the rest of the home screen |
 | [flutter-ios9](flutter-ios9/) | Prototype work to run a Flutter build of Whiting Games on this iPad |
 | [MyApp sample](samples/MyApp/) | Small native sample app used while scaffolding new projects |
 
@@ -79,10 +77,6 @@ The P1S Windows bridge reads printer credentials from a local `config.json`. Cop
 ## Credits
 
 This project was done with [@TimWhiting](https://github.com/TimWhiting) and [@Browens5](https://github.com/Browens5).
-
-Starlight Hill was created by [@Browens5](https://github.com/Browens5). The iPad app in this repository is a port of that game.
-
-[@TimWhiting](https://github.com/TimWhiting) added the lockdown Restrictions profile and `profiletool`.
 
 Several apps are iOS 9 ports of existing open-source games. Upstream licenses stay in those app folders, including SuperTux, Tux Racer, Jump n Bump, Liquid Wars, and the HTML5 games listed in [`apps/Games/NOTICE`](apps/Games/NOTICE).
 

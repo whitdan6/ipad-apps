@@ -8,6 +8,7 @@ if [ ! -f "$SCRIPT" ]; then
   read -r
   exit 1
 fi
+export TK_SILENCE_DEPRECATION=1
 /usr/bin/python3 "$SCRIPT" gui
 status=$?
 if [ "$status" -ne 0 ]; then

@@ -7,6 +7,7 @@ Device names and addresses are read at runtime from the local fleet file
 from __future__ import annotations
 
 import argparse
+import inspect
 import io
 import json
 import os
@@ -797,18 +798,18 @@ def install_pubkey_with_password(fleet: Fleet, ip: str, password: str, log: LogF
         "touch /var/root/.ssh/authorized_keys && chmod 600 /var/root/.ssh/authorized_keys && "
         f"(grep -qxF '{pubkey}' /var/root/.ssh/authorized_keys || "
         f"echo '{pubkey}' >> /var/root/.ssh/authorized_keys) && "
-        "chmod 600 /var/root/.ssh/authorized_keys && echo KEY_OK"
+        "chmod 600 /var/root/.ssh/authorized_keys && printf 'SETUP-%s\\n' DONE"
     )
     expect_script = r"""
 set timeout 25
 set password $env(IPAD_ROOT_PASSWORD)
 set remote $env(IPAD_REMOTE_CMD)
 set ssh_args [split $env(IPAD_SSH_ARGS) "\n"]
-spawn ssh {*}$ssh_args $env(IPAD_SSH_TARGET) $remote
+spawn {*}$ssh_args $env(IPAD_SSH_TARGET) $remote
 expect {
   -re "(?i)are you sure you want to continue connecting" { send "yes\r"; exp_continue }
   -re "(?i)password:" { send "$password\r"; exp_continue }
-  "KEY_OK" { }
+  "SETUP-DONE" { }
   timeout { puts "ERROR: SSH setup timed out"; exit 2 }
   eof
 }
@@ -828,7 +829,7 @@ expect {
         timeout=40,
     )
     output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
-    if result.returncode != 0 or "KEY_OK" not in output:
+    if result.returncode != 0 or "SETUP-DONE" not in output:
         cleaned = re.sub(re.escape(password), "********", output)
         raise RuntimeError(cleaned or "Could not copy the Mac SSH key to the iPad.")
     log("Copied the Mac public key to the iPad.")
@@ -1594,6 +1595,14 @@ def cmd_self_test() -> int:
         return 1
     print("OK: address change kept the name, groups, and SSH key in a temporary fleet file")
     print("OK: push progress estimate and log line split used local checks only")
+    setup_src = inspect.getsource(install_pubkey_with_password)
+    if "spawn ssh {*}$ssh_args" in setup_src or "spawn {*}$ssh_args" not in setup_src:
+        print("FAIL: SSH setup must spawn the fleet ssh command once")
+        return 1
+    if "SETUP-DONE" not in setup_src or "echo KEY_OK" in setup_src:
+        print("FAIL: SSH setup success token must not appear in the spawned command")
+        return 1
+    print("OK: SSH setup spawn uses the fleet ssh command once")
     print("OK: self-test did not contact any iPad")
     return 0
 
@@ -1657,7 +1666,7 @@ def cmd_setup_ssh(fleet: Fleet, tokens: list[str], password: str, dry_run: bool)
 
 
 class PusherApp:
-    def __init__(self, probe_on_start: bool = True) -> None:
+    def __init__(self, probe_on_start: bool = False) -> None:
         import tkinter as tk
         from tkinter import filedialog, messagebox
 
@@ -1824,6 +1833,7 @@ class PusherApp:
         self.write_log(f"Loaded {len(self.fleet.devices)} iPad(s) from local fleet file.")
         self.write_log(f"Loaded {len(self.fleet.groups)} group(s) from local fleet file.")
         self.write_log("SSH key: " + str(self.fleet.ssh_key))
+        self.write_log("Click Refresh reachability when you want to check which iPads are on.")
         self.root.lift()
         self.root.attributes("-topmost", True)
         self.root.after(400, lambda: self.root.attributes("-topmost", False))
@@ -2460,7 +2470,7 @@ class PusherApp:
             except Exception as exc:
                 ui_log(f"ERROR: {exc}")
             finally:
-                self.root.after(0, self._push_done)
+                self.root.after(0, self._ssh_setup_done)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -2632,6 +2642,10 @@ class PusherApp:
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _ssh_setup_done(self) -> None:
+        self._push_done()
+        self.refresh_reachability()
+
     def _push_done(self, outcome: Optional[dict] = None) -> None:
         self.busy = False
         estimate = self._push_estimate
@@ -2650,7 +2664,8 @@ class PusherApp:
         self.root.mainloop()
 
 
-def launch_gui(probe_on_start: bool = True) -> int:
+def launch_gui(probe_on_start: bool = False) -> int:
+    os.environ.setdefault("TK_SILENCE_DEPRECATION", "1")
     try:
         import tkinter  # noqa: F401
     except Exception as exc:
@@ -2739,12 +2754,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
-        return launch_gui(probe_on_start=True)
+        return launch_gui(probe_on_start=False)
     parser = build_parser()
     args = parser.parse_args(argv)
 
     if args.cmd in (None, "gui"):
-        return launch_gui(probe_on_start=True)
+        return launch_gui(probe_on_start=False)
     if args.cmd == "gui-no-probe":
         return launch_gui(probe_on_start=False)
     if args.cmd == "help-cli":
