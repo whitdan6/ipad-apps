@@ -1,9 +1,9 @@
 Package: com.whiting.kidcoloring
 Name: Kids Studio (Coloring)
 Depends: firmware (>= 9.0)
-Version: 1.2.11
+Version: 1.2.15
 Architecture: iphoneos-arm
-Description: Kids Studio 1.2.11 — shared daily timer, parent bar, color/trace, TRACE curves+stroke order.
-Maintainer: Dan Whiting
+Description: Kids Studio 1.2.15 — letter cycle after coloring, shared daily timer, parent bar.
+Maintainer: Dan Whiting <dan@local>
 Author: Dan Whiting
 Section: Games

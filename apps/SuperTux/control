@@ -1,6 +1,6 @@
 Package: com.whiting.supertux
 Name: SuperTux
-Version: 1.0.5
+Version: 1.0.8
 Architecture: iphoneos-arm
 Description: Classic SuperTux 0.1.3 jump-and-run platformer for iPad
 Maintainer: Dan Whiting

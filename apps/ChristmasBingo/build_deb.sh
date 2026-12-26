@@ -10,7 +10,7 @@ fi
 BUILD="$ROOT/build"
 PKG="$BUILD/pkg"
 APP="$PKG/Applications/ChristmasBingo.app"
-VERSION="2.0.4"
+VERSION="2.0.7"
 
 rm -rf "$BUILD"
 mkdir -p "$APP" "$PKG/DEBIAN"

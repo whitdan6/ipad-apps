@@ -9,8 +9,8 @@ Port of [DerGoogler/liquid-wars](https://github.com/DerGoogler/liquid-wars) (And
 ## Bundle
 
 - **ID:** `com.whiting.liquidwars`
-- **Version:** `1.1.3`
-- **Deb:** `com.whiting.liquidwars_1.1.3_iphoneos-arm.deb` (gitignored; rebuild locally)
+- **Version:** `1.1.6`
+- **Deb:** `com.whiting.liquidwars_1.1.6_iphoneos-arm.deb` (gitignored; rebuild locally)
 
 ## Features
 

@@ -25,6 +25,9 @@
 @property (nonatomic, strong) UILabel *hint;
 @property (nonatomic, strong) UILabel *capLabel;
 @property (nonatomic, strong) UILabel *lowLabel;
+@property (nonatomic, strong) UIButton *homeBtn;
+@property (nonatomic, strong) UIButton *prevBtn;
+@property (nonatomic, strong) UIButton *nextBtn;
 @property (nonatomic, assign) NSInteger letterIndex;
 @property (nonatomic, assign) NSInteger formIndex;   // 0 capital, 1 lowercase
 @property (nonatomic, assign) NSInteger strokeIndex;
@@ -64,13 +67,13 @@
     self.strokeProgress = [NSMutableArray array];
     self.inkPts = [NSMutableArray array];
 
-    UIButton *home = [UIButton buttonWithType:UIButtonTypeSystem];
-    [home setTitle:@"⌂ Home" forState:UIControlStateNormal];
-    [home setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    home.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    home.frame = CGRectMake(12, 12, 100, 36);
-    [home addTarget:self action:@selector(goHome) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:home];
+    self.homeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.homeBtn setTitle:@"⌂ Home" forState:UIControlStateNormal];
+    [self.homeBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.homeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:20];
+    self.homeBtn.frame = CGRectMake(12, 12, 100, 36);
+    [self.homeBtn addTarget:self action:@selector(goHome) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.homeBtn];
 
     self.hint = [[UILabel alloc] initWithFrame:CGRectMake(110, 12, self.view.bounds.size.width - 124, 36)];
     self.hint.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -88,29 +91,25 @@
     CGFloat boardH = boardW * 0.78f;
     CGFloat boardX = (W - boardW) / 2.0f;
 
-    UIButton *prev = [UIButton buttonWithType:UIButtonTypeCustom];
-    [prev setTitle:@"←" forState:UIControlStateNormal];
-    [prev setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    prev.titleLabel.font = [UIFont boldSystemFontOfSize:32];
-    prev.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
-    prev.layer.cornerRadius = 12;
-    prev.frame = CGRectMake(4, top + boardH / 2 - 28, sideNav - 4, 56);
-    prev.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin |
-                            UIViewAutoresizingFlexibleRightMargin;
-    [prev addTarget:self action:@selector(prevLetter) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:prev];
+    self.prevBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    [self.prevBtn setTitle:@"←" forState:UIControlStateNormal];
+    [self.prevBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.prevBtn.titleLabel.font = [UIFont boldSystemFontOfSize:32];
+    self.prevBtn.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
+    self.prevBtn.layer.cornerRadius = 12;
+    self.prevBtn.frame = CGRectMake(4, top + boardH / 2 - 28, sideNav - 4, 56);
+    [self.prevBtn addTarget:self action:@selector(prevLetter) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.prevBtn];
 
-    UIButton *next = [UIButton buttonWithType:UIButtonTypeCustom];
-    [next setTitle:@"→" forState:UIControlStateNormal];
-    [next setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    next.titleLabel.font = [UIFont boldSystemFontOfSize:32];
-    next.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
-    next.layer.cornerRadius = 12;
-    next.frame = CGRectMake(W - sideNav, top + boardH / 2 - 28, sideNav - 4, 56);
-    next.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin |
-                            UIViewAutoresizingFlexibleLeftMargin;
-    [next addTarget:self action:@selector(nextLetter) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:next];
+    self.nextBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    [self.nextBtn setTitle:@"→" forState:UIControlStateNormal];
+    [self.nextBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.nextBtn.titleLabel.font = [UIFont boldSystemFontOfSize:32];
+    self.nextBtn.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
+    self.nextBtn.layer.cornerRadius = 12;
+    self.nextBtn.frame = CGRectMake(W - sideNav, top + boardH / 2 - 28, sideNav - 4, 56);
+    [self.nextBtn addTarget:self action:@selector(nextLetter) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.nextBtn];
 
     self.board = [[UIView alloc] initWithFrame:CGRectMake(boardX, top, boardW, boardH)];
     self.board.backgroundColor = [UIColor whiteColor];
@@ -163,6 +162,15 @@
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 
+- (void)showLetterIndex:(NSInteger)letterIndex {
+    NSInteger idx = MAX(0, MIN(25, letterIndex));
+    if (idx > [KCProgress shared].unlockedLetter) return;
+    self.letterIndex = idx;
+    self.hasInitialLetterIndex = YES;
+    self.initialLetterIndex = idx;
+    if (self.lessonReady) [self resetLesson];
+}
+
 - (void)prevLetter {
     if (self.letterIndex > 0) { self.letterIndex -= 1; [self resetLesson]; }
 }
@@ -172,8 +180,29 @@
     }
 }
 
+- (void)layoutTraceChrome {
+    CGFloat W = self.view.bounds.size.width;
+    CGFloat H = self.view.bounds.size.height;
+    if (W < 40 || H < 40) return;
+    CGFloat top = 56;
+    CGFloat sideNav = 52;
+    self.homeBtn.frame = CGRectMake(12, 12, 100, 36);
+    self.hint.frame = CGRectMake(110, 12, W - 124, 36);
+    CGFloat boardW = MIN(W - sideNav * 2 - 8, H - top - 24);
+    CGFloat boardH = boardW * 0.78f;
+    CGFloat boardX = (W - boardW) / 2.0f;
+    self.prevBtn.frame = CGRectMake(4, top + boardH / 2 - 28, sideNav - 4, 56);
+    self.nextBtn.frame = CGRectMake(W - sideNav, top + boardH / 2 - 28, sideNav - 4, 56);
+    self.board.frame = CGRectMake(boardX, top, boardW, boardH);
+    [self.view bringSubviewToFront:self.prevBtn];
+    [self.view bringSubviewToFront:self.nextBtn];
+    [self.view bringSubviewToFront:self.homeBtn];
+    if (self.fxView) [self.view bringSubviewToFront:self.fxView];
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    [self layoutTraceChrome];
     CGFloat W = self.board.bounds.size.width;
     CGFloat H = self.board.bounds.size.height;
     if (W < 40 || H < 40) return;
@@ -587,11 +616,10 @@
     [self burstAt:mid count:28];
 
     KCColorViewController *color = [[KCColorViewController alloc] initWithPage:page];
-    UIViewController *presenter = self.presentingViewController ?: self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.55 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [self dismissViewControllerAnimated:NO completion:^{
-            [presenter presentViewController:color animated:YES completion:nil];
-        }];
+        // Keep Trace under the coloring sheet so → can return here and open the next letter.
+        if (self.presentedViewController) return;
+        [self presentViewController:color animated:YES completion:nil];
     });
 }
 

@@ -106,7 +106,7 @@ printf 'APPL????' > "$APP/PkgInfo"
 cp "$ROOT/control" "$PKG/DEBIAN/control"
 cat << 'POST' > "$PKG/DEBIAN/postinst"
 #!/bin/sh
-uicache -p /Applications/WhitingGames.app 2>/dev/null || uicache 2>/dev/null || true
+(su mobile -c /usr/bin/uicache </dev/null >/dev/null 2>&1 || true) &
 exit 0
 POST
 chmod 0755 "$PKG/DEBIAN/postinst"
@@ -142,7 +142,7 @@ make_tgz(os.path.join(pkg, "DEBIAN"), os.path.join(work, "control.tar.gz"), ".")
 make_tgz(os.path.join(pkg, "Applications"), os.path.join(work, "data.tar.gz"), "./Applications")
 PYTAR
 
-DEB_OUT="$BUILD/WhitingGames_1.0.4_iphoneos-arm.deb"
+DEB_OUT="$BUILD/WhitingGames_1.0.9_iphoneos-arm.deb"
 rm -f "$DEB_OUT"
 python3 - "$DEB_WORK" "$DEB_OUT" << 'PYDEB'
 import os, sys, time

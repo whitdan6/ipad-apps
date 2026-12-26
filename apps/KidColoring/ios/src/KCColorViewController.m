@@ -1,6 +1,7 @@
 #import "KCColorViewController.h"
 #import "KCColorCanvasView.h"
 #import "KCProgress.h"
+#import "KCTraceViewController.h"
 #import "TimeLimitManager.h"
 
 @interface KCColorViewController ()
@@ -9,6 +10,9 @@
 @property (nonatomic, strong) UIScrollView *palette;
 @property (nonatomic, strong) UIView *bottomBar;
 @property (nonatomic, strong) UILabel *titleLbl;
+@property (nonatomic, strong) UIButton *homeBtn;
+@property (nonatomic, strong) UIButton *prevBtn;
+@property (nonatomic, strong) UIButton *nextBtn;
 @property (nonatomic, strong) UIButton *fillBtn;
 @property (nonatomic, strong) UIButton *brushBtn;
 @property (nonatomic, copy) NSArray *colors;
@@ -58,13 +62,13 @@
     CGFloat bottomH = 118;
 
     // Top: Home only
-    UIButton *home = [UIButton buttonWithType:UIButtonTypeSystem];
-    [home setTitle:@"⌂ Home" forState:UIControlStateNormal];
-    [home setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    home.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    home.frame = CGRectMake(12, 10, 110, 36);
-    [home addTarget:self action:@selector(goHome) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:home];
+    self.homeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.homeBtn setTitle:@"⌂ Home" forState:UIControlStateNormal];
+    [self.homeBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.homeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:20];
+    self.homeBtn.frame = CGRectMake(12, 10, 110, 36);
+    [self.homeBtn addTarget:self action:@selector(goHome) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.homeBtn];
 
     self.titleLbl = [[UILabel alloc] initWithFrame:CGRectMake(120, 10, W - 132, 36)];
     self.titleLbl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -82,33 +86,27 @@
     CGFloat canvasW = MIN(W - sideNav * 2 - 8, canvasH * 0.78f);
     CGFloat canvasX = (W - canvasW) / 2.0f;
 
-    UIButton *prev = [UIButton buttonWithType:UIButtonTypeCustom];
-    prev.frame = CGRectMake(4, canvasTop + canvasH / 2 - 28, sideNav - 4, 56);
-    prev.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin |
-                            UIViewAutoresizingFlexibleRightMargin;
-    prev.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
-    prev.layer.cornerRadius = 12;
-    [prev setTitle:@"←" forState:UIControlStateNormal];
-    [prev setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    prev.titleLabel.font = [UIFont boldSystemFontOfSize:32];
-    [prev addTarget:self action:@selector(prevPage) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:prev];
+    self.prevBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.prevBtn.frame = CGRectMake(4, canvasTop + canvasH / 2 - 28, sideNav - 4, 56);
+    self.prevBtn.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
+    self.prevBtn.layer.cornerRadius = 12;
+    [self.prevBtn setTitle:@"←" forState:UIControlStateNormal];
+    [self.prevBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.prevBtn.titleLabel.font = [UIFont boldSystemFontOfSize:32];
+    [self.prevBtn addTarget:self action:@selector(prevPage) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.prevBtn];
 
-    UIButton *next = [UIButton buttonWithType:UIButtonTypeCustom];
-    next.frame = CGRectMake(W - sideNav, canvasTop + canvasH / 2 - 28, sideNav - 4, 56);
-    next.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin |
-                            UIViewAutoresizingFlexibleLeftMargin;
-    next.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
-    next.layer.cornerRadius = 12;
-    [next setTitle:@"→" forState:UIControlStateNormal];
-    [next setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    next.titleLabel.font = [UIFont boldSystemFontOfSize:32];
-    [next addTarget:self action:@selector(nextPage) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:next];
+    self.nextBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.nextBtn.frame = CGRectMake(W - sideNav, canvasTop + canvasH / 2 - 28, sideNav - 4, 56);
+    self.nextBtn.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
+    self.nextBtn.layer.cornerRadius = 12;
+    [self.nextBtn setTitle:@"→" forState:UIControlStateNormal];
+    [self.nextBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.nextBtn.titleLabel.font = [UIFont boldSystemFontOfSize:32];
+    [self.nextBtn addTarget:self action:@selector(nextPage) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.nextBtn];
 
     self.canvas = [[KCColorCanvasView alloc] initWithFrame:CGRectMake(canvasX, canvasTop, canvasW, canvasH)];
-    self.canvas.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight |
-                                   UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
     self.canvas.layer.cornerRadius = 8;
     self.canvas.clipsToBounds = YES;
     [self.view addSubview:self.canvas];
@@ -116,7 +114,6 @@
 
     // Bottom bar: tools + swatches
     self.bottomBar = [[UIView alloc] initWithFrame:CGRectMake(0, H - bottomH, W, bottomH)];
-    self.bottomBar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
     self.bottomBar.backgroundColor = [UIColor colorWithWhite:0 alpha:0.22];
     [self.view addSubview:self.bottomBar];
 
@@ -132,7 +129,6 @@
     for (NSInteger i = 0; i < nTools; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
         b.frame = CGRectMake(toolX + i * (toolW + toolGap), toolY, toolW, toolH);
-        b.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
         b.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
         b.layer.cornerRadius = 12;
         [b setTitle:toolTitles[i] forState:UIControlStateNormal];
@@ -146,7 +142,6 @@
     [self highlightTool:self.fillBtn];
 
     self.palette = [[UIScrollView alloc] initWithFrame:CGRectMake(0, toolY + toolH + 8, W, 52)];
-    self.palette.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     self.palette.showsHorizontalScrollIndicator = NO;
     [self.bottomBar addSubview:self.palette];
     CGFloat x = 12;
@@ -216,16 +211,86 @@
     [self highlightTool:self.fillBtn];
 }
 
-- (void)prevPage {
-    for (NSInteger i = self.pageIndex - 1; i >= 0; i--) {
-        if ([self canOpenPageAt:i]) { [self showPageAt:i]; return; }
+- (void)layoutColorChrome {
+    CGFloat W = self.view.bounds.size.width;
+    CGFloat H = self.view.bounds.size.height;
+    if (W < 40 || H < 40) return;
+    CGFloat topH = 48;
+    CGFloat bottomH = 118;
+    CGFloat sideNav = 52;
+    self.homeBtn.frame = CGRectMake(12, 10, 110, 36);
+    self.titleLbl.frame = CGRectMake(120, 10, W - 132, 36);
+    CGFloat canvasTop = topH + 4;
+    CGFloat canvasH = H - canvasTop - bottomH - 8;
+    CGFloat canvasW = MIN(W - sideNav * 2 - 8, canvasH * 0.78f);
+    CGFloat canvasX = (W - canvasW) / 2.0f;
+    self.prevBtn.frame = CGRectMake(4, canvasTop + canvasH / 2 - 28, sideNav - 4, 56);
+    self.nextBtn.frame = CGRectMake(W - sideNav, canvasTop + canvasH / 2 - 28, sideNav - 4, 56);
+    self.canvas.frame = CGRectMake(canvasX, canvasTop, canvasW, canvasH);
+    self.bottomBar.frame = CGRectMake(0, H - bottomH, W, bottomH);
+    CGFloat toolY = 8;
+    CGFloat toolH = 44;
+    CGFloat toolGap = 8;
+    CGFloat toolW = 52;
+    NSInteger nTools = 5;
+    CGFloat toolsW = nTools * toolW + (nTools - 1) * toolGap;
+    CGFloat toolX = (W - toolsW) / 2.0f;
+    NSInteger toolIdx = 0;
+    for (UIView *v in self.bottomBar.subviews) {
+        if (![v isKindOfClass:[UIButton class]]) continue;
+        UIButton *b = (UIButton *)v;
+        b.frame = CGRectMake(toolX + toolIdx * (toolW + toolGap), toolY, toolW, toolH);
+        toolIdx += 1;
     }
+    self.palette.frame = CGRectMake(0, toolY + toolH + 8, W, 52);
+    [self.view bringSubviewToFront:self.bottomBar];
+    [self.view bringSubviewToFront:self.prevBtn];
+    [self.view bringSubviewToFront:self.nextBtn];
+    [self.view bringSubviewToFront:self.homeBtn];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [self layoutColorChrome];
+}
+
+- (void)openTraceForLetter:(NSInteger)letterIndex {
+    if (letterIndex < 0 || letterIndex > 25) return;
+    if (letterIndex > [KCProgress shared].unlockedLetter) return;
+    UIViewController *presenter = self.presentingViewController;
+    if ([presenter isKindOfClass:[KCTraceViewController class]]) {
+        KCTraceViewController *trace = (KCTraceViewController *)presenter;
+        [self dismissViewControllerAnimated:YES completion:^{
+            [trace showLetterIndex:letterIndex];
+        }];
+        return;
+    }
+    KCTraceViewController *trace = [[KCTraceViewController alloc] initWithLetterIndex:letterIndex];
+    [self dismissViewControllerAnimated:YES completion:^{
+        [presenter presentViewController:trace animated:YES completion:nil];
+    }];
+}
+
+- (void)prevPage {
+    NSInteger prevLetter = self.page.letterIndex - 1;
+    if (prevLetter < 0) return;
+    NSInteger prevIdx = self.pageIndex - 1;
+    if (prevIdx >= 0 && [self canOpenPageAt:prevIdx]) {
+        KCPageInfo *p = self.themePages[prevIdx];
+        if (p.letterIndex == prevLetter) { [self showPageAt:prevIdx]; return; }
+    }
+    [self openTraceForLetter:prevLetter];
 }
 
 - (void)nextPage {
-    for (NSInteger i = self.pageIndex + 1; i < (NSInteger)self.themePages.count; i++) {
-        if ([self canOpenPageAt:i]) { [self showPageAt:i]; return; }
+    NSInteger nextLetter = self.page.letterIndex + 1;
+    if (nextLetter > 25) return;
+    NSInteger nextIdx = self.pageIndex + 1;
+    if (nextIdx < (NSInteger)self.themePages.count && [self canOpenPageAt:nextIdx]) {
+        KCPageInfo *p = self.themePages[nextIdx];
+        if (p.letterIndex == nextLetter) { [self showPageAt:nextIdx]; return; }
     }
+    [self openTraceForLetter:nextLetter];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -251,8 +316,11 @@
                                                          preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"Next →" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         NSInteger start = self.pageIndex;
+        NSInteger letter = self.page.letterIndex;
         [self nextPage];
-        if (self.pageIndex == start) [self dismissViewControllerAnimated:YES completion:nil];
+        if (self.pageIndex == start && self.page.letterIndex == letter && letter >= 25) {
+            [self dismissViewControllerAnimated:YES completion:nil];
+        }
     }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Home" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [self goHome];

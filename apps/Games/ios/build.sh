@@ -1,30 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-if [ -z "${SDK:-}" ]; then
-  for cand in \
-    "$ROOT/../../../.sdk/iPhoneOS14.5.sdk" \
-    "$ROOT/../../../../.sdk/iPhoneOS14.5.sdk" \
-    "$HOME/theos/sdks/iPhoneOS14.5.sdk" \
-    "/opt/theos/sdks/iPhoneOS14.5.sdk"; do
-    if [ -d "$cand" ]; then
-      SDK="$cand"
-      break
-    fi
-  done
-fi
-if [ -z "${SDK:-}" ] || [ ! -d "$SDK" ]; then
-  FOUND="$(find "$HOME" -maxdepth 6 -name "iPhoneOS14.5.sdk" -type d 2>/dev/null | sed -n 1p || true)"
-  if [ -n "$FOUND" ]; then
-    SDK="$FOUND"
-  fi
-fi
-if [ -z "${SDK:-}" ] || [ ! -d "$SDK" ]; then
-  echo "ERROR: iPhoneOS14.5.sdk not found. Pass SDK=/path/to/iPhoneOS14.5.sdk ./build.sh" >&2
-  exit 1
-fi
-echo "Using SDK: $SDK"
-
+SDK="$(cd "$ROOT/../../grokface/.sdk/theos/iPhoneOS9.3.sdk" && pwd)"
 APP="$ROOT/build/Games.app"
 
 rm -rf "$ROOT/build"
@@ -69,7 +46,6 @@ png(out + "/Icon@2x.png", 152)
 PY
 
 clang -arch armv7 \
-  -mno-thumb \
   -miphoneos-version-min=9.3 \
   -fobjc-runtime=ios-9.3 \
   -fobjc-arc \
@@ -81,7 +57,6 @@ clang -arch armv7 \
   -framework UIKit \
   -framework CFNetwork \
   -framework CoreGraphics \
-  -framework QuartzCore \
   -Wl,-ld_classic \
   -o "$APP/Games" \
   "$ROOT/src/"*.m
@@ -92,7 +67,6 @@ if nm -gU "$APP/Games" | grep -E 'objc_alloc|objc_opt_' >/dev/null; then
   exit 1
 fi
 
-/opt/homebrew/bin/ldid -S"$ROOT/entitlements.plist" "$APP/Games"
 cp "$ROOT/Info.plist" "$APP/Info.plist"
 cp "$ROOT/entitlements.plist" "$APP/entitlements.plist"
 cp "$ROOT/../public/"*.html "$APP/"

@@ -9,7 +9,15 @@ static NSString * const kStorePath = @"/var/mobile/Library/Preferences/com.whiti
 static NSString * const kLockPath  = @"/var/mobile/Library/Preferences/com.whiting.kidtime.lock";
 static NSString * const kDarwinName = @"com.whiting.kidtime.changed";
 
-@interface SharedDayStore ()
+@interface SharedDayStore () {
+    NSInteger _sharedDailyLimitMinutes;
+    NSInteger _sharedUsedSecondsToday;
+    NSInteger _appLimitMinutes;
+    NSInteger _appUsedSecondsToday;
+    int _storeLockFD;
+    int _storeLockDepth;
+    NSString *_parentPIN;
+}
 @property (nonatomic, assign) NSInteger sharedDailyLimitMinutes;
 @property (nonatomic, assign) NSInteger sharedUsedSecondsToday;
 @property (nonatomic, assign) NSInteger appLimitMinutes;
@@ -35,7 +43,9 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
     self = [super init];
     if (self) {
         self.bundleId = [[NSBundle mainBundle] bundleIdentifier] ?: @"unknown";
-        self.sharedDailyLimitMinutes = 60;
+        _sharedDailyLimitMinutes = 60;
+        _storeLockFD = -1;
+        _storeLockDepth = 0;
         [self startObserving];
         [self reload];
     }
@@ -69,39 +79,65 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
 }
 
 - (int)lockFD {
+    // Same process may re-enter while the outer call still holds the file lock.
+    // A second flock on a new descriptor waits forever on iOS, which froze launch.
+    if (_storeLockDepth > 0) {
+        _storeLockDepth++;
+        return _storeLockFD;
+    }
     [[NSFileManager defaultManager] createDirectoryAtPath:@"/var/mobile/Library/Preferences"
                              withIntermediateDirectories:YES attributes:nil error:nil];
     int fd = open([kLockPath fileSystemRepresentation], O_CREAT | O_RDWR, 0666);
     if (fd >= 0) flock(fd, LOCK_EX);
+    _storeLockFD = fd;
+    _storeLockDepth = (fd >= 0) ? 1 : 0;
     return fd;
 }
 
 - (void)unlockFD:(int)fd {
+    if (_storeLockDepth > 1) {
+        _storeLockDepth--;
+        return;
+    }
     if (fd >= 0) {
         flock(fd, LOCK_UN);
         close(fd);
     }
+    _storeLockFD = -1;
+    _storeLockDepth = 0;
+}
+
+- (NSMutableDictionary *)mutableDictionaryFrom:(id)raw {
+    NSMutableDictionary *copy = [NSMutableDictionary dictionary];
+    if ([raw isKindOfClass:[NSDictionary class]]) {
+        [copy addEntriesFromDictionary:raw];
+    }
+    return copy;
 }
 
 - (NSMutableDictionary *)readStateUnlocked {
+    // On iOS 9, a plist dictionary can answer YES to NSMutableDictionary and
+    // still throw if anything tries to change it. Always rebuild real mutable copies.
     NSDictionary *raw = [NSDictionary dictionaryWithContentsOfFile:kStorePath];
-    NSMutableDictionary *state = raw ? [raw mutableCopy] : [NSMutableDictionary dictionary];
+    NSMutableDictionary *state = [self mutableDictionaryFrom:raw];
     if (![state objectForKey:@"schema"]) [state setObject:@1 forKey:@"schema"];
     if (![state objectForKey:@"dailyLimitMinutes"]) [state setObject:@60 forKey:@"dailyLimitMinutes"];
-    if (![state objectForKey:@"apps"]) [state setObject:[NSMutableDictionary dictionary] forKey:@"apps"];
-    else if (![[state objectForKey:@"apps"] isKindOfClass:[NSMutableDictionary class]]) {
-        [state setObject:[[state objectForKey:@"apps"] mutableCopy] forKey:@"apps"];
+    NSMutableDictionary *apps = [NSMutableDictionary dictionary];
+    id rawApps = [state objectForKey:@"apps"];
+    if ([rawApps isKindOfClass:[NSDictionary class]]) {
+        for (NSString *key in rawApps) {
+            [apps setObject:[self mutableDictionaryFrom:[rawApps objectForKey:key]] forKey:key];
+        }
     }
+    [state setObject:apps forKey:@"apps"];
     NSString *today = [self todayString];
     NSString *stored = [state objectForKey:@"date"];
     if (![stored isEqualToString:today]) {
         [state setObject:today forKey:@"date"];
         [state setObject:@0 forKey:@"usedSeconds"];
-        NSMutableDictionary *apps = [state objectForKey:@"apps"];
         for (NSString *key in [apps allKeys]) {
-            NSMutableDictionary *app = [[apps objectForKey:key] mutableCopy] ?: [NSMutableDictionary dictionary];
+            NSMutableDictionary *app = [apps objectForKey:key];
             [app setObject:@0 forKey:@"usedSeconds"];
-            [apps setObject:app forKey:key];
         }
     }
     return state;
@@ -117,20 +153,25 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
 }
 
 - (void)applyState:(NSDictionary *)state {
-    self.sharedDailyLimitMinutes = [[state objectForKey:@"dailyLimitMinutes"] integerValue];
-    self.sharedUsedSecondsToday = [[state objectForKey:@"usedSeconds"] integerValue];
+    // Assign the ivars. The property setters are the save methods, and calling
+    // them from here re-enters the file lock and never returns.
+    _sharedDailyLimitMinutes = [[state objectForKey:@"dailyLimitMinutes"] integerValue];
+    _sharedUsedSecondsToday = [[state objectForKey:@"usedSeconds"] integerValue];
     NSDictionary *apps = [state objectForKey:@"apps"];
     NSDictionary *mine = [apps objectForKey:self.bundleId];
-    self.appLimitMinutes = [[mine objectForKey:@"capMinutes"] integerValue];
-    self.appUsedSecondsToday = [[mine objectForKey:@"usedSeconds"] integerValue];
+    _appLimitMinutes = [[mine objectForKey:@"capMinutes"] integerValue];
+    _appUsedSecondsToday = [[mine objectForKey:@"usedSeconds"] integerValue];
+    id pin = [state objectForKey:@"parentPIN"];
+    _parentPIN = [pin isKindOfClass:[NSString class]] ? [pin copy] : nil;
 }
 
 - (NSMutableDictionary *)appDictInState:(NSMutableDictionary *)state {
-    NSMutableDictionary *apps = [state objectForKey:@"apps"];
-    NSMutableDictionary *mine = [[apps objectForKey:self.bundleId] mutableCopy];
-    if (!mine) mine = [NSMutableDictionary dictionary];
+    NSMutableDictionary *apps = [self mutableDictionaryFrom:[state objectForKey:@"apps"]];
+    [state setObject:apps forKey:@"apps"];
+    NSString *key = self.bundleId.length ? self.bundleId : @"unknown";
+    NSMutableDictionary *mine = [self mutableDictionaryFrom:[apps objectForKey:key]];
     if (![mine objectForKey:@"usedSeconds"]) [mine setObject:@0 forKey:@"usedSeconds"];
-    [apps setObject:mine forKey:self.bundleId];
+    [apps setObject:mine forKey:key];
     return mine;
 }
 
@@ -148,6 +189,37 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
     NSMutableDictionary *state = [self readStateUnlocked];
     block(state);
     [self writeStateUnlocked:state notify:notify];
+    [self applyState:state];
+    [self unlockFD:fd];
+}
+
+
+- (NSString *)parentPIN {
+    [self reload];
+    return _parentPIN.length ? _parentPIN : @"1234";
+}
+
+- (BOOL)hasSharedParentPIN {
+    [self reload];
+    return _parentPIN.length > 0;
+}
+
+- (void)setParentPIN:(NSString *)pin {
+    if (pin.length < 4) return;
+    [self mutate:^(NSMutableDictionary *state) {
+        [state setObject:pin forKey:@"parentPIN"];
+    } notify:YES];
+}
+
+- (void)adoptParentPINIfMissing:(NSString *)pin {
+    if (pin.length == 0) return;
+    int fd = [self lockFD];
+    NSMutableDictionary *state = [self readStateUnlocked];
+    NSString *existing = [state objectForKey:@"parentPIN"];
+    if (![existing isKindOfClass:[NSString class]] || existing.length == 0) {
+        [state setObject:pin forKey:@"parentPIN"];
+        [self writeStateUnlocked:state notify:YES];
+    }
     [self applyState:state];
     [self unlockFD:fd];
 }

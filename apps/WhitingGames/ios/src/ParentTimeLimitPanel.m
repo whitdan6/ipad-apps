@@ -154,7 +154,7 @@
 
 - (void)changePINTapped {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Change Parent PIN"
-                                                               message:@"Enter a new 4-digit PIN:"
+                                                               message:@"This PIN is shared by the kids apps. Enter a new 4-digit PIN:"
                                                         preferredStyle:UIAlertControllerStyleAlert];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
         tf.keyboardType = UIKeyboardTypeNumberPad;

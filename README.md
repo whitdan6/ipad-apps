@@ -27,7 +27,7 @@ Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) 
 | [KidChess](apps/KidChess/) | Chess app with offline bots, local Wi-Fi play, puzzles, lessons, and a Lichess client with no chat |
 | [Games](apps/Games/) | HTML5 game shelf in a `UIWebView`, including Dragon Hop, Flamingo Run, Penguin Maze, and Eagle Dive |
 | [Arcade Games](apps/ArcadeGames/) | Classic 1971–1981 arcade games with touch controls |
-| [Whiting Games](apps/WhitingGames/) | Flylo, Flixx, Fireworks, and Glum, with pass-and-play and a local Wi-Fi host |
+| [Whiting Games](apps/WhitingGames/) | Flylo, Flixx, Fireworks, Glum, and Azul, with pass-and-play and a local Wi-Fi host |
 | [Jump n Bump](apps/JumpnBump/) | Native Jump n Bump with solo play and local multiplayer |
 | [Liquid Wars](apps/LiquidWars/) | Native OpenGL ES Liquid Wars with solo play and local multiplayer |
 | [SuperTux](apps/SuperTux/) | Native SuperTux 0.1.3 port with touch controls |
@@ -36,7 +36,7 @@ Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) 
 | [P1S Controller](apps/P1S-Controller/) | Bambu Lab P1S kiosk: printer status, camera, and a Windows bridge |
 | [VoltOBD](apps/VoltOBD/) | Read-only Chevy Volt gauges from a Wi-Fi ELM327 adapter |
 
-Several games and learning apps share one daily time limit and keep a parent PIN. Parent settings have a free number box for the shared day and a free number box for that app’s own cap. A player can finish the current round before the lock screen appears.
+Several games and learning apps share one daily time limit and one parent PIN. Parent settings have a free number box for the shared day and a free number box for that app’s own cap. When the day’s time is up, the app shows a Time is up notice.
 
 ## Mac tools
 

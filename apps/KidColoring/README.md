@@ -1,4 +1,4 @@
-# Kids Studio / Coloring (`com.whiting.kidcoloring`) **1.2.11**
+# Kids Studio / Coloring (`com.whiting.kidcoloring`) **1.2.15**
 
 Native Objective-C **UIKit** for iOS 9.3.5 (armv7). **No UIWebView.**
 
@@ -9,7 +9,7 @@ Native Objective-C **UIKit** for iOS 9.3.5 (armv7). **No UIWebView.**
 
 ```zsh
 python3 tools/gen_az_pages.py   # regenerate line-art pages
-./build_deb.sh                  # → com.whiting.kidcoloring_1.2.11_iphoneos-arm.deb
+./build_deb.sh                  # → com.whiting.kidcoloring_1.2.15_iphoneos-arm.deb
 ```
 
 ## Features

@@ -11,18 +11,27 @@ const path = require('path');
 
 const PORT = process.env.PORT || 8084;
 const PUBLIC = path.join(__dirname, 'public');
+const PAGES = {
+  '/': 'index.html',
+  '/index.html': 'index.html',
+  '/hole': 'hole.html',
+  '/hole.html': 'hole.html',
+  '/dragon': 'dragon.html',
+  '/dragon.html': 'dragon.html',
+  '/unicorn': 'unicorn.html',
+  '/unicorn.html': 'unicorn.html',
+};
+
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET') {
     res.writeHead(404);
     return res.end('not found');
   }
-  const urlPath = decodeURIComponent(req.url.split('?')[0]);
-  const base = urlPath === '/' ? 'index' : path.basename(urlPath).replace(/\.html$/i, '');
-  if (!/^[a-z0-9_-]+$/i.test(base)) {
+  const file = PAGES[req.url.split('?')[0]];
+  if (!file) {
     res.writeHead(404);
     return res.end('not found');
   }
-  const file = base + '.html';
   fs.readFile(path.join(PUBLIC, file), (err, data) => {
     if (err) {
       res.writeHead(500);

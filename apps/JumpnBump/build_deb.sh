@@ -1,27 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-VERSION="1.0.6"
-if [ -z "${SDK:-}" ]; then
-  for cand in \
-    "$ROOT/../.sdk/iPhoneOS14.5.sdk" \
-    "$ROOT/../../.sdk/iPhoneOS14.5.sdk" \
-    "$HOME/Documents/ipads/Apps developed/.sdk/iPhoneOS14.5.sdk" \
-    "$HOME/theos/sdks/iPhoneOS14.5.sdk"
-  do
-    if [ -d "$cand" ]; then
-      SDK="$cand"
-      break
-    fi
-  done
-fi
-case "${SDK:-}" in
+VERSION="1.0.9"
+SDK="${SDK:-$ROOT/../.sdk/iPhoneOS14.5.sdk}"
+case "$SDK" in
   /*) ;;
-  "") ;;
   *) SDK="$ROOT/$SDK" ;;
 esac
-if [ ! -d "${SDK:-}" ]; then
-  echo "ERROR: SDK not found. Pass SDK=/path/to/iPhoneOS14.5.sdk" >&2
+if [ ! -d "$SDK" ]; then
+  echo "ERROR: SDK not found at $SDK" >&2
   exit 1
 fi
 echo "Using SDK: $SDK"

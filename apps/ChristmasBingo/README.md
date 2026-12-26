@@ -1,6 +1,6 @@
 # Bingo (`com.whiting.christmasbingo`)
 
-Native Objective-C/UIKit iPad app for iOS 9.3.5 (`armv7`, `-mno-thumb`, iPad mini 1st Gen). Display name **Bingo**. Version **2.0.4**.
+Native Objective-C/UIKit iPad app for iOS 9.3.5 (`armv7`, `-mno-thumb`, iPad mini 1st Gen). Display name **Bingo**. Version **2.0.7**.
 
 ## Features
 - Holiday and party themes, including Christmas, Halloween, birthday, and party cards.

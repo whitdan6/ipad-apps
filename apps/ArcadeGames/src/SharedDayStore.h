@@ -20,5 +20,9 @@ extern NSString * const SharedDayStoreDidChangeNotification;
 - (void)grantBonusMinutes:(NSInteger)minutes;
 - (void)resetTodayUsage;
 - (void)ensureAppCapSeeded:(NSInteger)minutesIfMissing;
+- (NSString *)parentPIN;
+- (BOOL)hasSharedParentPIN;
+- (void)setParentPIN:(NSString *)pin;
+- (void)adoptParentPINIfMissing:(NSString *)pin;
 
 @end

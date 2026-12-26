@@ -952,6 +952,389 @@
   }
 
   // =========================================================================
+  // 5. AZUL (tile drafting, pattern lines, wall, floor line, scoring)
+  // =========================================================================
+  var AZUL_COLORS = ['blue', 'yellow', 'red', 'black', 'teal'];
+  var AZUL_FLOOR_PENALTY = [1, 1, 2, 2, 2, 3, 3];
+
+  function azulWallColor(row, col) {
+    return AZUL_COLORS[(col - row + 5) % 5];
+  }
+
+  function azulWallCol(row, color) {
+    var c;
+    for (c = 0; c < 5; c++) {
+      if (azulWallColor(row, c) === color) return c;
+    }
+    return -1;
+  }
+
+  function azulFactoryCount(playerCount) {
+    if (playerCount <= 2) return 5;
+    if (playerCount === 3) return 7;
+    return 9;
+  }
+
+  function azulEmptyWall() {
+    var wall = [];
+    var r, c, row;
+    for (r = 0; r < 5; r++) {
+      row = [];
+      for (c = 0; c < 5; c++) row.push(null);
+      wall.push(row);
+    }
+    return wall;
+  }
+
+  function azulMakePlayer() {
+    return {
+      score: 0,
+      patternLines: [[], [], [], [], []],
+      wall: azulEmptyWall(),
+      floor: [],
+      hasMarker: false,
+      lastFloorLoss: 0,
+      bonusRows: 0,
+      bonusCols: 0,
+      bonusColors: 0
+    };
+  }
+
+  function azulMakeBag() {
+    var bag = [];
+    var i, n;
+    for (i = 0; i < AZUL_COLORS.length; i++) {
+      for (n = 0; n < 20; n++) bag.push(AZUL_COLORS[i]);
+    }
+    return shuffleArray(bag);
+  }
+
+  function azulDrawTile(state) {
+    if (state.bag.length === 0) {
+      if (state.lid.length === 0) return null;
+      state.bag = shuffleArray(state.lid);
+      state.lid = [];
+    }
+    return state.bag.pop();
+  }
+
+  function azulFillFactories(state) {
+    var f, t, tile, count;
+    count = state.factories.length;
+    state.factories = [];
+    for (f = 0; f < count; f++) {
+      var factory = [];
+      for (t = 0; t < 4; t++) {
+        tile = azulDrawTile(state);
+        if (tile) factory.push(tile);
+      }
+      state.factories.push(factory);
+    }
+    state.center = { tiles: [], firstPlayer: true };
+  }
+
+  function azulTilesRemain(state) {
+    var i;
+    for (i = 0; i < state.factories.length; i++) {
+      if (state.factories[i].length > 0) return true;
+    }
+    return state.center.tiles.length > 0;
+  }
+
+  function azulLineComplete(player, lineIdx) {
+    return player.patternLines[lineIdx].length === lineIdx + 1;
+  }
+
+  function azulWallHasColor(player, row, color) {
+    var c;
+    for (c = 0; c < 5; c++) {
+      if (player.wall[row][c] === color) return true;
+    }
+    return false;
+  }
+
+  function azulCanPlaceOnLine(player, lineIdx, color) {
+    var line;
+    if (lineIdx < 0 || lineIdx > 4) return false;
+    line = player.patternLines[lineIdx];
+    if (line.length >= lineIdx + 1) return false;
+    if (line.length > 0 && line[0] !== color) return false;
+    if (azulWallHasColor(player, lineIdx, color)) return false;
+    return true;
+  }
+
+  function azulScorePlacement(wall, row, col) {
+    var h = 1, v = 1, c, r;
+    c = col - 1;
+    while (c >= 0 && wall[row][c]) { h += 1; c -= 1; }
+    c = col + 1;
+    while (c < 5 && wall[row][c]) { h += 1; c += 1; }
+    r = row - 1;
+    while (r >= 0 && wall[r][col]) { v += 1; r -= 1; }
+    r = row + 1;
+    while (r < 5 && wall[r][col]) { v += 1; r += 1; }
+    if (h === 1 && v === 1) return 1;
+    return (h > 1 ? h : 0) + (v > 1 ? v : 0);
+  }
+
+  function azulFloorLoss(floorCount) {
+    var n = floorCount;
+    var loss = 0;
+    var i;
+    if (n > 7) n = 7;
+    for (i = 0; i < n; i++) loss += AZUL_FLOOR_PENALTY[i];
+    return loss;
+  }
+
+  function azulHasCompleteRow(player) {
+    var r, c, full;
+    for (r = 0; r < 5; r++) {
+      full = true;
+      for (c = 0; c < 5; c++) {
+        if (!player.wall[r][c]) full = false;
+      }
+      if (full) return true;
+    }
+    return false;
+  }
+
+  function azulCompleteRowCount(player) {
+    var r, c, full, n = 0;
+    for (r = 0; r < 5; r++) {
+      full = true;
+      for (c = 0; c < 5; c++) {
+        if (!player.wall[r][c]) full = false;
+      }
+      if (full) n += 1;
+    }
+    return n;
+  }
+
+  function azulAddToFloor(state, player, item) {
+    if (player.floor.length < 7) {
+      player.floor.push(item);
+    } else if (item !== 'first') {
+      state.lid.push(item);
+    }
+  }
+
+  function azulWallTilePlayer(state, player) {
+    var lineIdx, line, color, col, leftover, i;
+    for (lineIdx = 0; lineIdx < 5; lineIdx++) {
+      line = player.patternLines[lineIdx];
+      if (line.length !== lineIdx + 1) continue;
+      color = line[0];
+      col = azulWallCol(lineIdx, color);
+      if (col < 0 || player.wall[lineIdx][col]) {
+        for (i = 0; i < line.length; i++) state.lid.push(line[i]);
+        player.patternLines[lineIdx] = [];
+        continue;
+      }
+      player.wall[lineIdx][col] = color;
+      player.score += azulScorePlacement(player.wall, lineIdx, col);
+      leftover = line.length - 1;
+      for (i = 0; i < leftover; i++) state.lid.push(color);
+      player.patternLines[lineIdx] = [];
+    }
+    player.lastFloorLoss = azulFloorLoss(player.floor.length);
+    if (player.score < player.lastFloorLoss) player.score = 0;
+    else player.score -= player.lastFloorLoss;
+    for (i = 0; i < player.floor.length; i++) {
+      if (player.floor[i] === 'first') player.hasMarker = true;
+      else state.lid.push(player.floor[i]);
+    }
+    player.floor = [];
+  }
+
+  function azulApplyEndBonuses(player) {
+    var rows = 0, cols = 0, colors = 0;
+    var r, c, full, n, i, color;
+    for (r = 0; r < 5; r++) {
+      full = true;
+      for (c = 0; c < 5; c++) if (!player.wall[r][c]) full = false;
+      if (full) rows += 1;
+    }
+    for (c = 0; c < 5; c++) {
+      full = true;
+      for (r = 0; r < 5; r++) if (!player.wall[r][c]) full = false;
+      if (full) cols += 1;
+    }
+    for (i = 0; i < AZUL_COLORS.length; i++) {
+      color = AZUL_COLORS[i];
+      n = 0;
+      for (r = 0; r < 5; r++) {
+        for (c = 0; c < 5; c++) {
+          if (player.wall[r][c] === color) n += 1;
+        }
+      }
+      if (n === 5) colors += 1;
+    }
+    player.bonusRows = rows;
+    player.bonusCols = cols;
+    player.bonusColors = colors;
+    player.score += rows * 2 + cols * 7 + colors * 10;
+  }
+
+  function azulFinishGame(state) {
+    var i, best = -1, bestRows = -1, winners = [];
+    var p, rows;
+    for (i = 0; i < state.azulPlayers.length; i++) {
+      azulApplyEndBonuses(state.azulPlayers[i]);
+    }
+    for (i = 0; i < state.azulPlayers.length; i++) {
+      p = state.azulPlayers[i];
+      rows = azulCompleteRowCount(p);
+      if (p.score > best || (p.score === best && rows > bestRows)) {
+        best = p.score;
+        bestRows = rows;
+        winners = [state.playerIds[i]];
+      } else if (p.score === best && rows === bestRows) {
+        winners.push(state.playerIds[i]);
+      }
+    }
+    state.winners = winners;
+    state.phase = 'over';
+    state.gameOver = true;
+  }
+
+  function azulStartNextRound(state) {
+    var i, markerIdx = 0;
+    for (i = 0; i < state.azulPlayers.length; i++) {
+      if (state.azulPlayers[i].hasMarker) {
+        markerIdx = i;
+        state.azulPlayers[i].hasMarker = false;
+      }
+    }
+    state.round += 1;
+    state.currentPlayerIndex = markerIdx;
+    state.firstPlayerId = state.playerIds[markerIdx];
+    azulFillFactories(state);
+    state.phase = 'offer';
+  }
+
+  function azulResolveWallPhase(state) {
+    var i, ended = false;
+    state.phase = 'wall';
+    for (i = 0; i < state.azulPlayers.length; i++) {
+      azulWallTilePlayer(state, state.azulPlayers[i]);
+    }
+    for (i = 0; i < state.azulPlayers.length; i++) {
+      if (azulHasCompleteRow(state.azulPlayers[i])) ended = true;
+    }
+    if (ended) azulFinishGame(state);
+    else azulStartNextRound(state);
+  }
+
+  function initAzul(players) {
+    var ids = [];
+    var azulPlayers = [];
+    var i, nFact;
+    for (i = 0; i < players.length; i++) {
+      ids.push(players[i].id);
+      azulPlayers.push(azulMakePlayer());
+    }
+    nFact = azulFactoryCount(ids.length);
+    var state = {
+      type: 'Azul',
+      playerIds: ids,
+      currentPlayerIndex: 0,
+      firstPlayerId: ids[0],
+      round: 1,
+      phase: 'offer',
+      gameOver: false,
+      bag: azulMakeBag(),
+      lid: [],
+      factories: [],
+      center: { tiles: [], firstPlayer: true },
+      azulPlayers: azulPlayers,
+      winners: [],
+      lastMove: ''
+    };
+    for (i = 0; i < nFact; i++) state.factories.push([]);
+    azulFillFactories(state);
+    return state;
+  }
+
+  function isRoundOverAzul(state) {
+    return !!(state && (state.gameOver || state.phase === 'over'));
+  }
+
+  function nextAzul(prevState, config, playerId, event) {
+    var state = clone(prevState);
+    var playerIdx, player, taken, rest, srcTiles, i, lineIdx, color;
+    var takeFirst, placed, overflow, fromFactory, factoryIndex;
+
+    if (isRoundOverAzul(state)) return fail('Game is over');
+    if (state.phase !== 'offer') return fail('Not in the factory offer');
+    playerIdx = indexOfVal(state.playerIds, playerId);
+    if (playerIdx === -1) return fail('Player not in game');
+    if (playerIdx !== state.currentPlayerIndex) return fail('Not your turn');
+    if (!event || event.kind !== 'azul_take') return fail('Unknown Azul event');
+
+    color = event.color;
+    if (indexOfVal(AZUL_COLORS, color) === -1) return fail('Pick a tile color');
+    lineIdx = event.line;
+    if (typeof lineIdx !== 'number') lineIdx = parseInt(lineIdx, 10);
+    if (isNaN(lineIdx) || lineIdx < -1 || lineIdx > 4) return fail('Pick a pattern line or the floor');
+
+    player = state.azulPlayers[playerIdx];
+    fromFactory = event.from === 'factory';
+    factoryIndex = event.factoryIndex;
+    if (fromFactory) {
+      if (factoryIndex < 0 || factoryIndex >= state.factories.length) return fail('No such factory');
+      srcTiles = state.factories[factoryIndex];
+    } else if (event.from === 'center') {
+      srcTiles = state.center.tiles;
+    } else {
+      return fail('Pick tiles from a factory or the center');
+    }
+    if (indexOfVal(srcTiles, color) === -1) return fail('That color is not there');
+
+    if (lineIdx >= 0 && !azulCanPlaceOnLine(player, lineIdx, color)) {
+      return fail('Those tiles cannot go on that pattern line');
+    }
+
+    taken = [];
+    rest = [];
+    for (i = 0; i < srcTiles.length; i++) {
+      if (srcTiles[i] === color) taken.push(srcTiles[i]);
+      else rest.push(srcTiles[i]);
+    }
+
+    takeFirst = false;
+    if (fromFactory) {
+      state.factories[factoryIndex] = [];
+      for (i = 0; i < rest.length; i++) state.center.tiles.push(rest[i]);
+    } else {
+      state.center.tiles = rest;
+      if (state.center.firstPlayer) {
+        takeFirst = true;
+        state.center.firstPlayer = false;
+      }
+    }
+
+    if (takeFirst) azulAddToFloor(state, player, 'first');
+
+    overflow = [];
+    if (lineIdx < 0) {
+      overflow = taken.slice();
+    } else {
+      placed = player.patternLines[lineIdx].slice();
+      for (i = 0; i < taken.length; i++) {
+        if (placed.length < lineIdx + 1) placed.push(color);
+        else overflow.push(color);
+      }
+      player.patternLines[lineIdx] = placed;
+    }
+    for (i = 0; i < overflow.length; i++) azulAddToFloor(state, player, overflow[i]);
+
+    state.lastMove = playerId + ' took ' + taken.length + ' ' + color;
+    state.currentPlayerIndex = (playerIdx + 1) % state.playerIds.length;
+    if (!azulTilesRemain(state)) azulResolveWallPhase(state);
+    return ok(state);
+  }
+
+  // =========================================================================
   // Room & Multiplayer State Manager (used in-memory OR in JSContext server)
   // =========================================================================
   var rooms = {};
@@ -994,7 +1377,8 @@
         return ok(room);
       }
     }
-    if (room.lobby.players.length >= 8) return fail('Room is full');
+    var maxPlayers = (room.lobby.gameType === 'Azul') ? 4 : 8;
+    if (room.lobby.players.length >= maxPlayers) return fail(room.lobby.gameType === 'Azul' ? 'Azul is for 2-4 players' : 'Room is full');
     room.lobby.players.push({ id: playerId, name: playerName || ('Player ' + (room.lobby.players.length + 1)) });
     room.version += 1;
     return ok(room);
@@ -1008,12 +1392,16 @@
     if (room.lobby.players.length < minPlayers) {
       return fail(room.lobby.gameType + ' needs at least ' + minPlayers + ' players');
     }
+    if (room.lobby.gameType === 'Azul' && room.lobby.players.length > 4) {
+      return fail('Azul is for 2-4 players');
+    }
     var gt = room.lobby.gameType;
     var players = room.lobby.players;
     if (gt === 'Flylo') room.state = initFlylo(players);
     else if (gt === 'Flixx') room.state = initFlixx(players);
     else if (gt === 'Fireworks') room.state = initFireworks(players);
     else if (gt === 'Glum') room.state = initGlum(players);
+    else if (gt === 'Azul') room.state = initAzul(players);
     else return fail('Unknown game type: ' + gt);
 
     room.lobby.gameStatus = 'started';
@@ -1030,6 +1418,7 @@
     else if (gt === 'Flixx') res = nextFlixx(room.state, room.lobby.config, playerId, event);
     else if (gt === 'Fireworks') res = nextFireworks(room.state, room.lobby.config, playerId, event);
     else if (gt === 'Glum') res = nextGlum(room.state, room.lobby.config, playerId, event);
+    else if (gt === 'Azul') res = nextAzul(room.state, room.lobby.config, playerId, event);
     else return fail('Unknown game type');
 
     if (!res.ok) return res;
@@ -1075,6 +1464,14 @@
     FLIXX_LOW_TO_HIGH: FLIXX_LOW_TO_HIGH,
     FW_COLORS: FW_COLORS,
     GLUM_FACE_MAP: GLUM_FACE_MAP,
+    AZUL_COLORS: AZUL_COLORS,
+    AZUL_FLOOR_PENALTY: AZUL_FLOOR_PENALTY,
+    azulWallColor: azulWallColor,
+    azulCanPlaceOnLine: azulCanPlaceOnLine,
+    azulScorePlacement: azulScorePlacement,
+    azulFloorLoss: azulFloorLoss,
+    azulHasCompleteRow: azulHasCompleteRow,
+    azulCompleteRowCount: azulCompleteRowCount,
     flyloVisibleTotal: flyloVisibleTotal,
     flyloSetupDone: flyloSetupDone,
     flyloPlayerReady: flyloPlayerReady,
@@ -1088,6 +1485,7 @@
     glumCardValue: glumCardValue,
     isRoundOverGlum: isRoundOverGlum,
     isGameOverGlum: isGameOverGlum,
+    isRoundOverAzul: isRoundOverAzul,
     initFlylo: initFlylo,
     nextFlylo: nextFlylo,
     nextRoundFlylo: nextRoundFlylo,
@@ -1098,6 +1496,8 @@
     initGlum: initGlum,
     nextGlum: nextGlum,
     nextRoundGlum: nextRoundGlum,
+    initAzul: initAzul,
+    nextAzul: nextAzul,
     createRoom: createRoom,
     joinRoom: joinRoom,
     startRoom: startRoom,

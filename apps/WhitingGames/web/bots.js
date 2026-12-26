@@ -233,6 +233,79 @@
     return null;
   }
 
+  function azulUniqueColors(tiles) {
+    var out = [];
+    var i;
+    for (i = 0; i < tiles.length; i++) {
+      if (out.indexOf(tiles[i]) === -1) out.push(tiles[i]);
+    }
+    return out;
+  }
+
+  function azulCountColor(tiles, color) {
+    var n = 0, i;
+    for (i = 0; i < tiles.length; i++) if (tiles[i] === color) n += 1;
+    return n;
+  }
+
+  function azulScoreChoice(player, color, count, lineIdx, takeFirst) {
+    var line, space, overflow, floorCount, score = 0;
+    if (lineIdx < 0) {
+      overflow = count;
+    } else {
+      line = player.patternLines[lineIdx];
+      space = (lineIdx + 1) - line.length;
+      overflow = count > space ? count - space : 0;
+      if (overflow === 0 && line.length + count === lineIdx + 1) score += 12 + lineIdx;
+      else score += 3 + (line.length + Math.min(count, space));
+      if (line.length > 0) score += 2;
+    }
+    floorCount = player.floor.length + overflow + (takeFirst ? 1 : 0);
+    score -= E.azulFloorLoss(floorCount) - E.azulFloorLoss(player.floor.length);
+    if (overflow > 0) score -= overflow;
+    if (takeFirst && floorCount <= 2) score += 1;
+    return score;
+  }
+
+  function nextAzulBotMove(state, botId) {
+    var pIdx = state.playerIds.indexOf(botId);
+    if (pIdx === -1 || state.currentPlayerIndex !== pIdx || E.isRoundOverAzul(state)) return null;
+    var player = state.azulPlayers[pIdx];
+    var best = null;
+    var bestScore = -999;
+    var choices = [];
+    var f, colors, ci, color, count, lineIdx, takeFirst, score, move;
+
+    for (f = 0; f < state.factories.length; f++) {
+      colors = azulUniqueColors(state.factories[f]);
+      for (ci = 0; ci < colors.length; ci++) {
+        color = colors[ci];
+        count = azulCountColor(state.factories[f], color);
+        choices.push({ from: 'factory', factoryIndex: f, color: color, count: count, takeFirst: false });
+      }
+    }
+    colors = azulUniqueColors(state.center.tiles);
+    for (ci = 0; ci < colors.length; ci++) {
+      color = colors[ci];
+      count = azulCountColor(state.center.tiles, color);
+      choices.push({ from: 'center', factoryIndex: -1, color: color, count: count, takeFirst: !!state.center.firstPlayer });
+    }
+
+    for (ci = 0; ci < choices.length; ci++) {
+      move = choices[ci];
+      takeFirst = move.takeFirst;
+      for (lineIdx = -1; lineIdx < 5; lineIdx++) {
+        if (lineIdx >= 0 && !E.azulCanPlaceOnLine(player, lineIdx, move.color)) continue;
+        score = azulScoreChoice(player, move.color, move.count, lineIdx, takeFirst);
+        if (score > bestScore) {
+          bestScore = score;
+          best = { kind: 'azul_take', from: move.from, factoryIndex: move.factoryIndex, color: move.color, line: lineIdx };
+        }
+      }
+    }
+    return best;
+  }
+
   function nextMove(room, botId) {
     if (!room || !room.state) return null;
     var s = room.state;
@@ -240,6 +313,7 @@
     if (s.type === 'Flixx') return nextFlixxBotMove(s, botId);
     if (s.type === 'Fireworks') return nextFireworksBotMove(s, botId);
     if (s.type === 'Glum') return nextGlumBotMove(s, botId);
+    if (s.type === 'Azul') return nextAzulBotMove(s, botId);
     return null;
   }
 

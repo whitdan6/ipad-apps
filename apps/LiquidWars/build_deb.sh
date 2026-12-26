@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-VERSION="1.1.3"
+VERSION="1.1.6"
 SDK="${SDK:-$ROOT/../.sdk/iPhoneOS14.5.sdk}"
 case "$SDK" in
   /*) ;;

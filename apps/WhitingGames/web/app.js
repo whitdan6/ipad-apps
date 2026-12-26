@@ -59,6 +59,8 @@
     errorMsg: '',
     theme: loadTheme(),
     flyloViewIdx: 0,
+    azulViewIdx: 0,
+    azulPick: null,
     fwHintTarget: '',
     fwHintColor: 'red',
     fwHintNumber: 1,
@@ -227,6 +229,10 @@
       if (E.isRoundOverGlum(s)) return false;
       return s.playerIds[s.currentPlayerIndex] === myId;
     }
+    if (s.type === 'Azul') {
+      if (E.isRoundOverAzul(s)) return false;
+      return s.playerIds[s.currentPlayerIndex] === myId;
+    }
     return false;
   }
 
@@ -248,6 +254,7 @@
         if (!err && res && res.ok && res.state) {
           if (!state.room || res.state.version !== state.room.version) {
             state.room = res.state;
+            state.azulPick = null;
             notifyMyTurnIfNeeded(state.room);
             render();
           }
@@ -347,6 +354,7 @@
       return s.hintForPlayer ? s.hintForPlayer : (s.playerIds[s.currentPlayerIndex] || s.playerIds[0]);
     }
     if (s.type === 'Glum') return s.playerIds[s.currentPlayerIndex] || s.playerIds[0];
+    if (s.type === 'Azul') return s.playerIds[s.currentPlayerIndex] || s.playerIds[0];
     return s.playerIds[0];
   }
 
@@ -377,6 +385,7 @@
     var gt = state.selectedGame;
     var bots = state.botCount;
     if (gt === 'Glum' && bots < 2) bots = 2;
+    if (gt === 'Azul' && bots > 3) bots = 3;
     if (bots < 1) bots = 1;
     var humanName = state.myPlayerName || 'You';
     var room = E.createRoom(gt, 'human-1', humanName, {});
@@ -389,6 +398,8 @@
     state.room = res.state;
     state.curtainForPlayerId = null;
     state.flyloViewIdx = 0;
+    state.azulViewIdx = 0;
+    state.azulPick = null;
     setError('');
     scheduleBotTurnIfNeeded();
   }
@@ -400,7 +411,8 @@
     if ((s.type === 'Flylo' && E.isRoundOverFlylo(s)) ||
         (s.type === 'Flixx' && E.isRoundOverFlixx(s)) ||
         (s.type === 'Fireworks' && E.isRoundOverFireworks(s)) ||
-        (s.type === 'Glum' && E.isRoundOverGlum(s))) {
+        (s.type === 'Glum' && E.isRoundOverGlum(s)) ||
+        (s.type === 'Azul' && E.isRoundOverAzul(s))) {
       return;
     }
     var botId = getSuggestedLocalPlayerId(state.room);
@@ -425,6 +437,7 @@
     var gt = state.selectedGame;
     var minP = (gt === 'Flixx') ? 1 : 2;
     if (state.localPlayers.length < minP) { setError(gt + ' requires at least ' + minP + ' players.'); return; }
+    if (gt === 'Azul' && state.localPlayers.length > 4) { setError('Azul is for 2-4 players.'); return; }
     var p0 = state.localPlayers[0];
     var room = E.createRoom(gt, p0.id, p0.name, {});
     var i;
@@ -499,6 +512,7 @@
         state.activeLocalPlayerId = getSuggestedLocalPlayerId(state.room);
         checkPrivacyCurtain();
       }
+      state.azulPick = null;
       setError('');
       if (state.mode === 'solo') scheduleBotTurnIfNeeded();
     } else {
@@ -509,6 +523,7 @@
       }, function (err, res) {
         if (err || !res || !res.ok) { setError(err || (res && res.error) || 'Move rejected'); return; }
         state.room = res.state;
+        state.azulPick = null;
         notifyMyTurnIfNeeded(state.room);
         setError('');
       });
@@ -548,6 +563,7 @@
     state.curtainForPlayerId = null;
     state.lastTurnKey = '';
     state.glumSelected = {};
+    state.azulPick = null;
     state.wasMyTurn = false;
     if (state.mode === 'join') startDiscoveryPolling();
     setError('');
@@ -559,6 +575,7 @@
     if (s.type === 'Flixx') return E.isRoundOverFlixx(s);
     if (s.type === 'Fireworks') return E.isRoundOverFireworks(s);
     if (s.type === 'Glum') return E.isRoundOverGlum(s);
+    if (s.type === 'Azul') return E.isRoundOverAzul(s);
     return false;
   }
 
@@ -591,6 +608,7 @@
       else if (gt === 'Flixx') html += V.renderFlixx(state, actorId);
       else if (gt === 'Fireworks') html += V.renderFireworks(state, actorId);
       else if (gt === 'Glum') html += V.renderGlum(state, actorId);
+      else if (gt === 'Azul') html += V.renderAzul(state, actorId);
     }
 
     html += '</div>';
@@ -618,7 +636,8 @@
         { id: 'Flylo', desc: 'Card grid · 2-6 players · Lowest score wins' },
         { id: 'Flixx', desc: 'Dice &amp; rows · 1-6 players · Highest score wins' },
         { id: 'Fireworks', desc: 'Co-op cards · 2-6 players · Build 1-5 stacks' },
-        { id: 'Glum', desc: 'Card shedding · 3-8 players · Beat the pile' }
+        { id: 'Glum', desc: 'Card shedding · 3-8 players · Beat the pile' },
+        { id: 'Azul', desc: 'Tile drafting · 2-4 players · Highest score wins' }
       ];
       var i, g;
       for (i = 0; i < games.length; i++) {
@@ -631,7 +650,9 @@
 
     if (state.mode === 'solo') {
       var minBots = (state.selectedGame === 'Glum') ? 2 : 1;
+      var maxBots = (state.selectedGame === 'Azul') ? 3 : 5;
       var dispBots = state.botCount < minBots ? minBots : state.botCount;
+      if (dispBots > maxBots) dispBots = maxBots;
       html += '<div class="panel"><h2>vs. Computer (Offline)</h2><div class="row-inline">';
       html += '<input type="text" id="wifi-name-input" value="' + esc(state.myPlayerName) + '" placeholder="Your name">';
       html += '<span class="pill">Opponents: ' + dispBots + '</span>';
@@ -647,7 +668,8 @@
         html += '</div>';
       }
       html += '<div class="row-inline" style="margin-top:8px;">';
-      if (state.localPlayers.length < 8) html += '<button class="btn-secondary" data-action="add-local-player">+ Add Player</button>';
+      var maxLocal = (state.selectedGame === 'Azul') ? 4 : 8;
+      if (state.localPlayers.length < maxLocal) html += '<button class="btn-secondary" data-action="add-local-player">+ Add Player</button>';
       html += '<button class="btn-success" data-action="start-offline">Start ' + esc(state.selectedGame) + '</button></div></div>';
     } else if (state.mode === 'host') {
       html += '<div class="panel"><h2>Your Host Name</h2><div class="row-inline">';
@@ -713,7 +735,10 @@
     html += '</div>';
     if (isHost) {
       var minP = (lobby.gameType === 'Flixx') ? 1 : 2;
-      html += '<button class="btn-success" data-action="start-wifi" ' + (lobby.players.length < minP ? 'disabled' : '') + '>Start Game (' + lobby.players.length + ' players)</button>';
+      var maxP = (lobby.gameType === 'Azul') ? 4 : 8;
+      var canStart = lobby.players.length >= minP && lobby.players.length <= maxP;
+      html += '<button class="btn-success" data-action="start-wifi" ' + (canStart ? '' : 'disabled') + '>Start Game (' + lobby.players.length + ' players)</button>';
+      if (lobby.gameType === 'Azul' && lobby.players.length > 4) html += '<p class="muted">Azul is for 2-4 players.</p>';
     } else {
       html += '<p class="muted">Waiting for host to start the game...</p>';
     }
@@ -757,10 +782,15 @@
       return;
     }
     if (act === 'select-game') { state.selectedGame = btn.getAttribute('data-game'); render(); return; }
-    if (act === 'add-local-player') { state.localPlayers.push({ id: 'local-' + (state.localPlayers.length + 1) + '-' + Math.floor(Math.random() * 999), name: 'Player ' + (state.localPlayers.length + 1) }); render(); return; }
+    if (act === 'add-local-player') {
+      var addMax = (state.selectedGame === 'Azul') ? 4 : 8;
+      if (state.localPlayers.length < addMax) state.localPlayers.push({ id: 'local-' + (state.localPlayers.length + 1) + '-' + Math.floor(Math.random() * 999), name: 'Player ' + (state.localPlayers.length + 1) });
+      render();
+      return;
+    }
     if (act === 'remove-local-player') { state.localPlayers.splice(parseInt(btn.getAttribute('data-idx'), 10), 1); render(); return; }
     if (act === 'bot-dec') { if (state.botCount > 1) state.botCount--; render(); return; }
-    if (act === 'bot-inc') { if (state.botCount < 5) state.botCount++; render(); return; }
+    if (act === 'bot-inc') { var botMax = (state.selectedGame === 'Azul') ? 3 : 5; if (state.botCount < botMax) state.botCount++; render(); return; }
     if (act === 'start-solo') { var ni0 = document.getElementById('wifi-name-input'); if (ni0) savePlayerName(ni0.value); createSoloGame(); return; }
     if (act === 'start-offline') { createOfflineGame(); return; }
     if (act === 'create-wifi') { var ni = document.getElementById('wifi-name-input'); if (ni) savePlayerName(ni.value); createWifiGame(); return; }
@@ -776,6 +806,29 @@
     if (act === 'toggle-theme') { toggleTheme(); return; }
     if (act === 'start-wifi') { startWifiRoom(); return; }
     if (act === 'leave-room') { leaveRoom(); return; }
+    if (act === 'azul-view') { state.azulViewIdx = parseInt(btn.getAttribute('data-idx'), 10); render(); return; }
+    if (act === 'azul-pick-factory') {
+      state.azulPick = { from: 'factory', factoryIndex: parseInt(btn.getAttribute('data-idx'), 10), color: btn.getAttribute('data-color') };
+      render();
+      return;
+    }
+    if (act === 'azul-pick-center') {
+      state.azulPick = { from: 'center', factoryIndex: -1, color: btn.getAttribute('data-color') };
+      render();
+      return;
+    }
+    if (act === 'azul-cancel') { state.azulPick = null; render(); return; }
+    if (act === 'azul-place') {
+      if (!state.azulPick) return;
+      sendGameEvent({
+        kind: 'azul_take',
+        from: state.azulPick.from,
+        factoryIndex: state.azulPick.factoryIndex,
+        color: state.azulPick.color,
+        line: parseInt(btn.getAttribute('data-line'), 10)
+      });
+      return;
+    }
     if (act === 'dismiss-curtain') { state.curtainForPlayerId = null; render(); return; }
     if (act === 'next-round') { triggerNextRound(); return; }
     if (act === 'switch-local') { state.activeLocalPlayerId = btn.getAttribute('data-pid'); render(); return; }

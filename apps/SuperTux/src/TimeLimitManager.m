@@ -12,6 +12,7 @@ NSString * const TimeLimitDidExpireNotification = TL_EXPIRE_NOTE;
 @property (nonatomic, strong) NSTimer *timer;
 @property (nonatomic, copy) NSString *pinKey;
 @property (nonatomic, assign) NSInteger persistCounter;
+@property (nonatomic, assign) BOOL timeUpAlertShown;
 @end
 
 @implementation TimeLimitManager
@@ -52,6 +53,10 @@ NSString * const TimeLimitDidExpireNotification = TL_EXPIRE_NOTE;
             seed = [ud integerForKey:keys[@"limit"]];
         }
         [[SharedDayStore sharedStore] ensureAppCapSeeded:seed];
+        NSString *legacyPIN = [ud stringForKey:self.pinKey];
+        if (legacyPIN.length > 0) {
+            [[SharedDayStore sharedStore] adoptParentPINIfMissing:legacyPIN];
+        }
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sharedStoreChanged) name:SharedDayStoreDidChangeNotification object:nil];
     }
     return self;
@@ -62,6 +67,7 @@ NSString * const TimeLimitDidExpireNotification = TL_EXPIRE_NOTE;
     if (self.isTimeExpired) {
         [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidExpireNotification object:self];
     }
+    [self showTimeUpAlertIfNeeded];
 }
 
 - (NSInteger)dailyLimitMinutes {
@@ -112,11 +118,38 @@ NSString * const TimeLimitDidExpireNotification = TL_EXPIRE_NOTE;
 }
 
 - (BOOL)shouldLockAppNow {
-    return self.isTimeExpired && !self.isGameInProgress;
+    return NO;
+}
+
+
+- (void)showTimeUpAlertIfNeeded {
+    if (!self.isTimeExpired) {
+        self.timeUpAlertShown = NO;
+        return;
+    }
+    if (self.timeUpAlertShown) return;
+    self.timeUpAlertShown = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIWindow *window = [UIApplication sharedApplication].keyWindow;
+        UIViewController *vc = window.rootViewController;
+        while (vc.presentedViewController) {
+            vc = vc.presentedViewController;
+        }
+        if (!vc || [vc isKindOfClass:[UIAlertController class]]) {
+            self.timeUpAlertShown = NO;
+            return;
+        }
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Time is up"
+                                                                       message:@"Time is up for the day."
+                                                                preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [vc presentViewController:alert animated:YES completion:nil];
+    });
 }
 
 - (void)startTicking {
     [[SharedDayStore sharedStore] reload];
+    [self showTimeUpAlertIfNeeded];
     if (self.timer) return;
     self.timer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                   target:self
@@ -146,6 +179,7 @@ NSString * const TimeLimitDidExpireNotification = TL_EXPIRE_NOTE;
     if (!wasExpired && self.isTimeExpired) {
         [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidExpireNotification object:self];
     }
+    [self showTimeUpAlertIfNeeded];
 }
 
 - (void)setIsGameInProgress:(BOOL)isGameInProgress {
@@ -180,17 +214,17 @@ NSString * const TimeLimitDidExpireNotification = TL_EXPIRE_NOTE;
 }
 
 - (BOOL)verifyParentPIN:(NSString *)pin {
-    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:self.pinKey];
-    if (!saved || saved.length == 0) saved = @"1234";
-    return [pin isEqualToString:saved];
+    return [pin isEqualToString:[[SharedDayStore sharedStore] parentPIN]];
 }
 
 - (void)setParentPIN:(NSString *)pin {
+    [[SharedDayStore sharedStore] setParentPIN:pin];
     [[NSUserDefaults standardUserDefaults] setObject:pin forKey:self.pinKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
 - (BOOL)hasCustomParentPIN {
+    if ([[SharedDayStore sharedStore] hasSharedParentPIN]) return YES;
     NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:self.pinKey];
     return (saved.length > 0);
 }

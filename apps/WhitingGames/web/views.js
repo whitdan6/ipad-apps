@@ -376,6 +376,152 @@
     return html;
   }
 
+  var AZUL_HEX = { blue: '#1d4ed8', yellow: '#eab308', red: '#dc2626', black: '#4b5563', teal: '#0f766e' };
+  var AZUL_TXT = { blue: '#fff', yellow: '#111', red: '#fff', black: '#fff', teal: '#fff' };
+  var AZUL_LETTER = { blue: 'B', yellow: 'Y', red: 'R', black: 'K', teal: 'T' };
+
+  function azulTileHtml(color, extraClass) {
+    if (!color) return '<span class="azul-tile empty' + (extraClass ? ' ' + extraClass : '') + '"></span>';
+    if (color === 'first') return '<span class="azul-tile azul-first' + (extraClass ? ' ' + extraClass : '') + '">1</span>';
+    var border = (color === 'black') ? ';border:1px solid #e5e7eb' : '';
+    return '<span class="azul-tile' + (extraClass ? ' ' + extraClass : '') + '" style="background:' + AZUL_HEX[color] + ';color:' + AZUL_TXT[color] + border + ';">' + AZUL_LETTER[color] + '</span>';
+  }
+
+  function azulDraftTilesHtml(tiles, action, factoryIndex, pick, canPick) {
+    var html = '';
+    var i, color, selected;
+    if (!tiles || tiles.length === 0) return '';
+    html += '<div class="azul-factory-tiles">';
+    for (i = 0; i < tiles.length; i++) {
+      color = tiles[i];
+      selected = !!(pick && pick.color === color && (
+        (action === 'azul-pick-factory' && pick.from === 'factory' && pick.factoryIndex === factoryIndex) ||
+        (action === 'azul-pick-center' && pick.from === 'center')
+      ));
+      html += '<button class="azul-pick' + (selected ? ' selected' : '') + '" data-action="' + action + '"';
+      if (factoryIndex >= 0) html += ' data-idx="' + factoryIndex + '"';
+      html += ' data-color="' + color + '" ' + (canPick ? '' : 'disabled') + '>';
+      html += azulTileHtml(color);
+      html += '</button>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderAzulBoard(g, player, name, interactive, pick) {
+    var html = '<div class="azul-board">';
+    html += '<div class="azul-board-head">' + esc(name) + ' · ' + player.score + ' pts</div>';
+    html += '<table class="azul-pattern"><tbody>';
+    var r, c, line, filled, empty, canPlace, slot;
+    for (r = 0; r < 5; r++) {
+      line = player.patternLines[r];
+      filled = line.length;
+      empty = (r + 1) - filled;
+      canPlace = interactive && pick && E.azulCanPlaceOnLine(player, r, pick.color);
+      html += '<tr>';
+      html += '<td class="azul-pattern-cells">';
+      for (slot = 0; slot < empty; slot++) html += azulTileHtml(null);
+      for (slot = 0; slot < filled; slot++) html += azulTileHtml(line[slot]);
+      html += '</td><td class="azul-wall-cells">';
+      for (c = 0; c < 5; c++) {
+        if (player.wall[r][c]) html += azulTileHtml(player.wall[r][c], 'on-wall');
+        else {
+          var slotColor = E.azulWallColor(r, c);
+          var slotHex = (slotColor === 'black') ? '#d1d5db' : AZUL_HEX[slotColor];
+          html += '<span class="azul-tile wall-slot" style="border-color:' + slotHex + ';color:' + slotHex + ';">' + AZUL_LETTER[slotColor] + '</span>';
+        }
+      }
+      html += '</td></tr>';
+    }
+    html += '</tbody></table>';
+    if (interactive && pick) {
+      html += '<div class="row-inline">';
+      for (r = 0; r < 5; r++) {
+        html += '<button class="' + (E.azulCanPlaceOnLine(player, r, pick.color) ? 'btn-success' : 'btn-secondary') + '" data-action="azul-place" data-line="' + r + '" ' + (E.azulCanPlaceOnLine(player, r, pick.color) ? '' : 'disabled') + '>Line ' + (r + 1) + '</button>';
+      }
+      html += '<button class="btn-danger" data-action="azul-place" data-line="-1">Floor</button>';
+      html += '<button class="btn-secondary" data-action="azul-cancel">Cancel</button>';
+      html += '</div>';
+    }
+    html += '<div class="azul-floor"><span class="pile-label">Floor</span>';
+    for (c = 0; c < 7; c++) {
+      html += '<span class="azul-floor-slot">-' + E.AZUL_FLOOR_PENALTY[c];
+      html += player.floor[c] ? azulTileHtml(player.floor[c]) : azulTileHtml(null);
+      html += '</span>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  function renderAzul(state, actorId) {
+    var g = state.room.state;
+    var lobby = state.room.lobby;
+    var ownIdx = g.playerIds.indexOf(actorId);
+    var ownPlayer = ownIdx >= 0 ? g.azulPlayers[ownIdx] : null;
+    var curPid = g.playerIds[g.currentPlayerIndex];
+    var isMyTurn = (curPid === actorId) && !E.isRoundOverAzul(g);
+    var gameOver = E.isRoundOverAzul(g);
+    var pick = state.azulPick;
+    var html = '<div class="panel"><div class="row-inline">';
+    html += '<span class="pill">Azul · Round ' + g.round + '</span>';
+    html += '<span class="pill pill-accent">Turn: ' + esc(findPlayerName(state.room, curPid)) + '</span>';
+    html += '<span class="pill">Bag ' + g.bag.length + '</span>';
+    html += '</div>';
+
+    var help = 'Tap a color on a factory or in the center, then tap a pattern line or Floor.';
+    if (gameOver) help = 'Game Over!';
+    else if (!isMyTurn) help = 'Waiting for ' + esc(findPlayerName(state.room, curPid)) + '...';
+    else if (pick) help = 'Place ' + pick.color + ' tiles on a pattern line or the floor.';
+    html += '<p style="text-align:center;font-weight:600;margin:6px 0 0 0;">' + help + '</p></div>';
+
+    if (gameOver) {
+      html += '<div class="panel"><h3>Final Scores</h3>';
+      var wi, names = [];
+      for (wi = 0; wi < lobby.players.length; wi++) {
+        var wp = g.azulPlayers[wi];
+        html += '<div class="player-chip">' + esc(lobby.players[wi].name) + ': ' + wp.score + ' pts · rows ' + wp.bonusRows + ' · cols ' + wp.bonusCols + ' · colors ' + wp.bonusColors + '</div>';
+      }
+      for (wi = 0; wi < g.winners.length; wi++) names.push(findPlayerName(state.room, g.winners[wi]));
+      html += '<p style="font-weight:700;margin:8px 0 0 0;">' + (names.length > 1 ? 'Shared win: ' : 'Winner: ') + esc(names.join(' &amp; ')) + '</p></div>';
+    }
+
+    html += '<div class="panel"><h3>Factories</h3><div class="azul-factories">';
+    var f, canPick;
+    canPick = isMyTurn && !pick;
+    for (f = 0; f < g.factories.length; f++) {
+      html += '<div class="azul-factory"><span class="pile-label">Factory ' + (f + 1) + '</span>';
+      if (g.factories[f].length === 0) html += '<span class="muted">Empty</span>';
+      else html += azulDraftTilesHtml(g.factories[f], 'azul-pick-factory', f, pick, canPick);
+      html += '</div>';
+    }
+    html += '</div>';
+    html += '<div class="azul-center"><span class="pile-label">Center</span>';
+    if (g.center.firstPlayer) html += azulTileHtml('first');
+    if (g.center.tiles.length === 0) html += '<span class="muted">No tiles</span>';
+    else html += azulDraftTilesHtml(g.center.tiles, 'azul-pick-center', -1, pick, canPick);
+    html += '</div></div>';
+
+    html += '<div class="panel"><div class="row-inline">';
+    var i, viewIdx = state.azulViewIdx % lobby.players.length;
+    if (state.mode === 'offline' || state.mode === 'solo') viewIdx = ownIdx >= 0 ? ownIdx : 0;
+    if (viewIdx < 0) viewIdx = 0;
+    for (i = 0; i < lobby.players.length; i++) {
+      html += '<button class="' + (i === viewIdx ? '' : 'btn-secondary') + '" data-action="azul-view" data-idx="' + i + '">' + esc(lobby.players[i].name) + ' (' + g.azulPlayers[i].score + ')</button>';
+    }
+    html += '</div>';
+    var viewed = g.azulPlayers[viewIdx];
+    var viewedInteractive = isMyTurn && lobby.players[viewIdx].id === actorId;
+    html += renderAzulBoard(g, viewed, lobby.players[viewIdx].name, viewedInteractive, pick);
+    html += '</div>';
+
+    if (ownPlayer && viewIdx !== ownIdx) {
+      html += '<div class="panel"><h3>Your board</h3>';
+      html += renderAzulBoard(g, ownPlayer, findPlayerName(state.room, actorId), isMyTurn, pick);
+      html += '</div>';
+    }
+    return html;
+  }
+
   root.WhitingViews = {
     esc: esc,
     findPlayerName: findPlayerName,
@@ -383,6 +529,7 @@
     renderFlylo: renderFlylo,
     renderFlixx: renderFlixx,
     renderFireworks: renderFireworks,
-    renderGlum: renderGlum
+    renderGlum: renderGlum,
+    renderAzul: renderAzul
   };
 })(window);

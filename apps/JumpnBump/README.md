@@ -9,13 +9,13 @@ See [`../../docs/AI_README_FIRST.md`](../../docs/AI_README_FIRST.md) for shared 
 - Landscape play with on-screen move and jump pads
 - Classic map plus extra maps from the **Map** menu
 - Home-screen icon: Jiffy from `rabbit.gob`
-- Parental-control bar: remaining time, Parent PIN (`1234` default), shared daily limit, an optional app cap, and +15 Min Today. Kids can finish the current match before locking.
+- Parental-control bar: remaining time, Parent PIN shared by the kids apps (`1234` default), shared daily limit, an optional app cap, and +15 Min Today. Kids can finish the current match before locking.
 
 ## Building
 ```bash
 SDK=/path/to/iPhoneOS14.5.sdk ./build_deb.sh
 ```
-Outputs `com.whiting.jumpnbump_1.0.6_iphoneos-arm.deb` (gitignored). The build copies `assets/Icon.png` (76×76) and `assets/Icon@2x.png` (152×152).
+Outputs `com.whiting.jumpnbump_1.0.9_iphoneos-arm.deb` (gitignored). The build copies `assets/Icon.png` (76×76) and `assets/Icon@2x.png` (152×152).
 
 ## License
 Jump n Bump assets and gameplay follow the original Brainchild Design / GPL lineage used by [jamsinclair/jumpnbump.js](https://github.com/jamsinclair/jumpnbump.js) and [fabiangreffrath/jumpnbump](https://github.com/fabiangreffrath/jumpnbump).

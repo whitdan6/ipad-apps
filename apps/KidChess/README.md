@@ -1,6 +1,6 @@
 # KidChess (`com.whiting.kidchess`)
 
-Standalone, kid-friendly chess app for jailbroken **iPad mini (iOS 9.3.5, `armv7`)** powered by Lichess's open-source HTTP/NDJSON APIs—with **zero chat, zero DMs, and no external links**. Version **1.2.1**.
+Standalone, kid-friendly chess app for jailbroken **iPad mini (iOS 9.3.5, `armv7`)** powered by Lichess's open-source HTTP/NDJSON APIs—with **zero chat, zero DMs, and no external links**. Version **1.2.4**.
 
 ## Features
 - **Play:**
@@ -22,9 +22,9 @@ cd "apps/KidChess"
 ./build_deb.sh
 ```
 
-Deploy `KidChess_1.2.1_iphoneos-arm.deb` to all awake iPads:
+Deploy `KidChess_1.2.4_iphoneos-arm.deb` to all awake iPads:
 ```zsh
-DEB="apps/KidChess/KidChess_1.2.1_iphoneos-arm.deb"
+DEB="apps/KidChess/KidChess_1.2.4_iphoneos-arm.deb"
 # FLEET_IPS = local space-separated kid-fleet IPs (not committed)
 for ip in $FLEET_IPS; do
   echo "=== $ip ==="

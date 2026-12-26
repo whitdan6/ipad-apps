@@ -482,6 +482,130 @@ input[type="text"] {
   transform: translateY(-6px);
 }
 
+/* Azul */
+.azul-factories {
+  text-align: center;
+}
+
+.azul-factory,
+.azul-center {
+  display: inline-block;
+  vertical-align: top;
+  min-width: 72px;
+  margin: 4px;
+  padding: 6px;
+  background: #1a2536;
+  border: 1px solid #2e3f59;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.azul-factory-tiles {
+  width: 64px;
+  margin: 2px auto 0 auto;
+  text-align: center;
+}
+
+.azul-center .azul-factory-tiles {
+  width: auto;
+}
+
+.azul-center {
+  display: block;
+  margin-top: 8px;
+}
+
+.azul-pick {
+  display: inline-block;
+  background: transparent;
+  padding: 0;
+  min-height: 28px;
+  margin: 1px;
+}
+
+.azul-pick .azul-tile {
+  margin: 0;
+}
+
+.azul-pick.selected {
+  outline: 2px solid #fbbf24;
+}
+
+.azul-tile {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  line-height: 26px;
+  margin: 1px;
+  border-radius: 5px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.azul-tile.empty {
+  background: #243044;
+  border: 1px dashed #475569;
+}
+
+.azul-tile.wall-slot {
+  background: #0f172a;
+  border: 2px solid;
+  line-height: 22px;
+  opacity: 0.95;
+}
+
+.azul-tile.on-wall {
+  border: 1px solid rgba(255,255,255,0.25);
+}
+
+.azul-first {
+  background: #f8fafc;
+  color: #0f172a;
+  border: 2px solid #f59e0b;
+}
+
+.azul-board-head {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.azul-pattern {
+  margin: 0 auto 8px auto;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+
+.azul-pattern td {
+  padding: 0;
+  vertical-align: middle;
+}
+
+.azul-pattern-cells {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.azul-wall-cells {
+  text-align: left;
+  white-space: nowrap;
+  padding-left: 8px !important;
+}
+
+.azul-floor {
+  margin-top: 6px;
+}
+
+.azul-floor-slot {
+  display: inline-block;
+  text-align: center;
+  font-size: 11px;
+  color: #fca5a5;
+  margin-right: 3px;
+  vertical-align: top;
+}
+
 /* Light Mode Theme */
 body.light {
   background: #eef2f7;
@@ -607,6 +731,21 @@ body.light .join-url {
   color: #14532d;
 }
 
+body.light .azul-factory,
+body.light .azul-center {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+body.light .azul-tile.empty {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+body.light .azul-tile.wall-slot {
+  background: #f8fafc;
+}
+
 /* iPad portrait: 768pt wide under the parental bar */
 @media (max-width: 800px) {
   .shell {
@@ -641,6 +780,13 @@ body.light .join-url {
   .fw-col {
     min-width: 56px;
     padding: 8px 2px;
+  }
+
+  .azul-tile {
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    font-size: 11px;
   }
 
   .join-url {
@@ -708,6 +854,13 @@ body.light .join-url {
     line-height: 60px;
     font-size: 16px;
     margin: 3px;
+  }
+
+  .azul-tile {
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+    font-size: 10px;
   }
 
   .join-url {
