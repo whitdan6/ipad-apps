@@ -14,7 +14,7 @@ fi
 BUILD="$ROOT/build"
 PKG="$BUILD/pkg"
 APP="$PKG/Applications/KidColoring.app"
-VERSION="1.2.10"
+VERSION="1.2.11"
 
 rm -rf "$BUILD"
 mkdir -p "$APP" "$PKG/DEBIAN" "$APP/pages"
@@ -151,7 +151,7 @@ for line in lines:
     if line.startswith("Version:"):
         out.append("Version: " + ver)
     elif line.startswith("Description:"):
-        out.append("Description: Kids Studio 1.2.9 — color/trace ←→, bottom tools, TRACE curves+stroke order, dino art match.")
+        out.append("Description: Kids Studio 1.2.11 — shared daily timer, parent bar, color/trace, TRACE curves+stroke order.")
     else:
         out.append(line)
 open(dst, "w", newline="\n").write("\n".join(out) + "\n")
@@ -238,7 +238,7 @@ lines = open(p, "rb").read().replace(b"\r\n", b"\n").replace(b"\r", b"\n").decod
 out=[]
 for line in lines:
     if line.startswith("Version:"): out.append("Version: "+ver)
-    elif line.startswith("Description:"): out.append("Description: Kids Studio 1.2.9 — color/trace ←→, bottom tools, TRACE curves+stroke order, dino art match.")
+    elif line.startswith("Description:"): out.append("Description: Kids Studio 1.2.11 — shared daily timer, parent bar, color/trace, TRACE curves+stroke order.")
     else: out.append(line)
 open(p, "w", newline="\n").write("\n".join(out)+"\n")
 PY

@@ -92,7 +92,7 @@ Read this file first before compiling, packaging, or deploying any app for prima
 - **Remaining Roadmap:** Deeper offline hierarchy (`Show -> Season -> Episodes`, `Artist -> Album -> Songs`), server-transcoded H.264/AAC downloads, and Plex account HTTPS/Relay server discovery.
 
 ### Games (`com.browens.games`) & WhitingGames
-- **Games:** `apps/Games/` — HTML5 games wrapped in `UIWebView` (`Games.app`), with a parental-control bar (time left, Parent PIN `1234` default, +15 Min Today). Kids can finish an in-progress game before locking on return to `index.html`. Current wrapper build `1.1.5`. (`ios/build.sh` / `ios/build_deb.sh` use `iPhoneOS14.5.sdk`, `-mno-thumb`, and `ldid`.)
+- **Games:** `apps/Games/` — HTML5 games wrapped in `UIWebView` (`Games.app`), with a parental-control bar (time left, Parent PIN `1234` default, +15 Min Today). Kids can finish an in-progress game before locking on return to `index.html`. Current wrapper build `1.1.6`. (`ios/build.sh` / `ios/build_deb.sh` use `iPhoneOS14.5.sdk`, `-mno-thumb`, and `ldid`.)
 - **WhitingGames:** `apps/WhitingGames/` — iOS 9.3.5 port of Flylo, Flixx, Fireworks, and Glum with Pass & Play, embedded `JavaScriptCore` Wi-Fi host on port `8085`, and parental-control bar. Current build `1.0.1` (`ios/build_deb.sh`).
 
 ### KidChess (`com.whiting.kidchess`)
@@ -118,7 +118,7 @@ Read this file first before compiling, packaging, or deploying any app for prima
 
 ### KidColoring / Kids Studio (`com.whiting.kidcoloring`)
 - **Path:** `apps/KidColoring/`
-- **Build & Package:** `./build_deb.sh` → `com.whiting.kidcoloring_1.2.10_iphoneos-arm.deb` (**native UIKit**, links `AVFoundation` for speech; LF-only entitlements; background `uicache`).
+- **Build & Package:** `./build_deb.sh` → `com.whiting.kidcoloring_1.2.11_iphoneos-arm.deb` (**native UIKit**, links `AVFoundation` for speech; LF-only entitlements; background `uicache`).
 - **Deploy:** All kid fleet devices. **Skip** the Bambu/P1S kiosk.
 - **Sheet count:** **78 unique** (`dino-a`…`dino-z` + `fairy-a`…`fairy-z` + `equip-a`…`equip-z`). Regenerate with `python3 tools/gen_az_pages.py`.
 - **Features:** Aa stroke-order tracing (numbered start dots, capital + lowercase), AVSpeech (letter + phoneme + creature), tapping a locked coloring sheet opens its letter trace and auto-opens the sheet upon completion, **1h re-lock**, flood-fill/brush, **larger progressive grid mazes** that hard-block walls, and `TimeLimitManager` + Parent PIN (`1234` default) that lets kids finish an active trace/maze/coloring page before locking. Home icon: crayon on teal.
@@ -132,13 +132,13 @@ Read this file first before compiling, packaging, or deploying any app for prima
 
 ### Jump n Bump (`com.whiting.jumpnbump`)
 - **Path:** `apps/JumpnBump/`
-- **Build & Package:** `SDK=/path/to/iPhoneOS14.5.sdk ./build_deb.sh` → `com.whiting.jumpnbump_1.0.5_iphoneos-arm.deb`
+- **Build & Package:** `SDK=/path/to/iPhoneOS14.5.sdk ./build_deb.sh` → `com.whiting.jumpnbump_1.0.6_iphoneos-arm.deb`
 - **Features:** Native UIKit Jump n Bump with classic `jumpbump.dat` sprites/level, solo vs AI, Multipeer LAN host/join, a kid-safe community map subset, and a parental-control bar (time left, Parent PIN, +15 Min Today). Home-screen icon is Jiffy from `rabbit.gob` (`assets/Icon.png` 76×76, `assets/Icon@2x.png` 152×152). `postinst` runs `uicache` as `mobile`.
 - **Deploy:** Kid fleet. Skip the Bambu/P1S kiosk. Keep device addresses out of git.
 
 ### Tux Racer (`com.whiting.tuxracer`)
 - **Path:** `apps/TuxRacer/`
-- **Build & Package:** `./build_deb.sh` → `com.whiting.tuxracer_1.0.0_iphoneos-arm.deb`
+- **Build & Package:** `./build_deb.sh` → `com.whiting.tuxracer_1.0.1_iphoneos-arm.deb`
 - **Upstream:** [laurie-bradshaw/tuxracer-touch](https://github.com/laurie-bradshaw/tuxracer-touch) (GPLv2). Clone it outside the repo before building, as described in `apps/TuxRacer/README.md`. The build compiles its OpenGL ES 1.1 engine with the iOS shims in `apps/TuxRacer/src/`.
 - **Features:** Landscape downhill racing with Touch or Tilt controls, and `TimeLimitManager` + Parent PIN (`1234` default). If the daily limit expires during a race, the current run can finish before the lock screen appears.
 - **Memory gotcha:** Upstream `CImage::LoadPng` allocated a square power-of-two buffer for course heightmaps (`elev.png`, `terrain.png`, `trees.png`), which could reach 64 MB each on the 512 MB iPad. The iOS loader decodes exact RGBA pixels with `lodepng` and squares only textures that need it.

@@ -23,7 +23,7 @@ cd apps/JumpnBump
 # assets/jumpbump.dat must exist (copied from upstream public/jumpbump.dat)
 SDK=/path/to/iPhoneOS14.5.sdk ./build_deb.sh
 ```
-→ `com.whiting.jumpnbump_1.0.5_iphoneos-arm.deb`
+→ `com.whiting.jumpnbump_1.0.6_iphoneos-arm.deb`
 
 Home-screen icons are `assets/Icon.png` (76×76) and `assets/Icon@2x.png` (152×152). `build_deb.sh` copies them into the app. `DEBIAN/postinst` runs `uicache` as `mobile`, never as root.
 
@@ -38,3 +38,4 @@ Install the built `.deb` on a kid iPad over SSH. Keep device addresses in the lo
 - **1.0.3:** original 16.16 wall/floor/ceiling snaps so rabbits cannot stay inside tiles; both-direction hold keeps facing; AI uses original `cpu_move`. Classic DAT / fabiangreffrath/jumpnbump still have **one** official map. Menu **Map** also lists a kid-safe jumpnbump.js community subset (`assets/levels/*.dat`). Host sends the map in `START|humans|MAP|mapId|…`. iOS 9 has no `wc`/`awk` — verify maps with `ls` / `test -f`.
 - **1.0.4:** home-screen icon is Jiffy (player slot 1, `rabbit.gob` idle frame) on classic sky/grass.
 - **1.0.5:** parental-control bar with remaining time, Parent PIN (`1234` default), daily limit, and +15 Min Today. Kids can finish the current match before the lock screen.
+- **1.0.6:** shared daily timer with a free number box for the shared day and a free number box for this app’s own cap.

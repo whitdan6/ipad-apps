@@ -1,4 +1,4 @@
-# Kids Studio / Coloring (`com.whiting.kidcoloring`) **1.2.0**
+# Kids Studio / Coloring (`com.whiting.kidcoloring`) **1.2.11**
 
 Native Objective-C **UIKit** for iOS 9.3.5 (armv7). **No UIWebView.**
 
@@ -9,7 +9,7 @@ Native Objective-C **UIKit** for iOS 9.3.5 (armv7). **No UIWebView.**
 
 ```zsh
 python3 tools/gen_az_pages.py   # regenerate line-art pages
-./build_deb.sh                  # → com.whiting.kidcoloring_1.2.0_iphoneos-arm.deb
+./build_deb.sh                  # → com.whiting.kidcoloring_1.2.11_iphoneos-arm.deb
 ```
 
 ## Features
@@ -20,5 +20,6 @@ python3 tools/gen_az_pages.py   # regenerate line-art pages
 - AVSpeech: letter name + sound + creature name
 - Mazes: progressively harder/larger; walls hard-block
 - Color: flood-fill + brush
+- Shared daily timer and parent bar, with a free number box for the shared day and a free number box for this app’s own cap
 
 **Entitlements must be Unix LF only.** See [`docs/AI_README_FIRST.md`](../../docs/AI_README_FIRST.md).

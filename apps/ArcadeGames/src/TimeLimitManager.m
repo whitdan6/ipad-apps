@@ -1,17 +1,21 @@
 #import "TimeLimitManager.h"
+#import "SharedDayStore.h"
 #import <UIKit/UIKit.h>
 
-NSString * const TimeLimitDidUpdateNotification = @"TimeLimitDidUpdateNotification";
-NSString * const TimeLimitDidExpireNotification = @"TimeLimitDidExpireNotification";
+#ifndef TL_UPDATE_NOTE
+#define TL_UPDATE_NOTE @"TimeLimitDidUpdateNotification"
+#endif
+#ifndef TL_EXPIRE_NOTE
+#define TL_EXPIRE_NOTE @"TimeLimitDidExpireNotification"
+#endif
 
-static NSString * const kLimitMinutesKey = @"arcade_daily_limit_minutes";
-static NSString * const kUsedDateKey     = @"arcade_used_date";
-static NSString * const kUsedSecondsKey  = @"arcade_used_seconds";
-static NSString * const kParentPINKey    = @"arcade_parent_pin";
+NSString * const TimeLimitDidUpdateNotification = TL_UPDATE_NOTE;
+NSString * const TimeLimitDidExpireNotification = TL_EXPIRE_NOTE;
 
 @interface TimeLimitManager ()
 @property (nonatomic, strong) NSTimer *timer;
-@property (nonatomic, assign) NSInteger usedSecondsToday;
+@property (nonatomic, copy) NSString *pinKey;
+@property (nonatomic, assign) NSInteger persistCounter;
 @end
 
 @implementation TimeLimitManager
@@ -25,58 +29,90 @@ static NSString * const kParentPINKey    = @"arcade_parent_pin";
     return inst;
 }
 
+- (NSDictionary *)legacyKeys {
+    NSString *bid = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
+    if ([bid isEqualToString:@"com.browens.games"]) return @{@"limit": @"games_daily_limit_minutes", @"pin": @"games_parent_pin"};
+    if ([bid isEqualToString:@"com.dwhiting.whitinggames"]) return @{@"limit": @"wg_daily_limit_minutes", @"pin": @"wg_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.kidchess"]) return @{@"limit": @"kc_daily_limit_minutes", @"pin": @"kc_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.jumpnbump"]) return @{@"limit": @"jnb_daily_limit_minutes", @"pin": @"jnb_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.liquidwars"]) return @{@"limit": @"lw_daily_limit_minutes", @"pin": @"lw_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.yotoplayer"]) return @{@"limit": @"yoto_daily_limit_minutes", @"pin": @"yoto_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.supertux"]) return @{@"limit": @"supertux_daily_limit_minutes", @"pin": @"supertux_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.arcadegames"]) return @{@"limit": @"arcade_daily_limit_minutes", @"pin": @"arcade_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.tuxracer"]) return @{@"limit": @"tuxracer_daily_limit_minutes", @"pin": @"tuxracer_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.kidcoloring"]) return @{@"limit": @"kc_studio_daily_limit_minutes", @"pin": @"kc_studio_parent_pin"};
+    if ([bid isEqualToString:@"com.whiting.christmasbingo"]) return @{@"limit": @"bingo_daily_limit_minutes", @"pin": @"bingo_parent_pin"};
+    return @{@"limit": @"daily_limit_minutes", @"pin": @"parent_pin"};
+}
+
 - (instancetype)init {
     self = [super init];
     if (self) {
+        NSDictionary *keys = [self legacyKeys];
+        self.pinKey = keys[@"pin"];
         NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-        if ([ud objectForKey:kLimitMinutesKey] == nil) {
-            [ud setInteger:60 forKey:kLimitMinutesKey];
+        NSInteger seed = 0;
+        if ([ud objectForKey:keys[@"limit"]] != nil) {
+            seed = [ud integerForKey:keys[@"limit"]];
         }
-        [self syncDateAndLoadUsage];
+        [[SharedDayStore sharedStore] ensureAppCapSeeded:seed];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(sharedStoreChanged) name:SharedDayStoreDidChangeNotification object:nil];
     }
     return self;
 }
 
-- (NSString *)todayString {
-    NSDateFormatter *df = [[NSDateFormatter alloc] init];
-    df.dateFormat = @"yyyy-MM-dd";
-    return [df stringFromDate:[NSDate date]];
-}
-
-- (void)syncDateAndLoadUsage {
-    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    NSString *today = [self todayString];
-    NSString *storedDate = [ud stringForKey:kUsedDateKey];
-    if (![storedDate isEqualToString:today]) {
-        [ud setObject:today forKey:kUsedDateKey];
-        [ud setInteger:0 forKey:kUsedSecondsKey];
-        [ud synchronize];
-        self.usedSecondsToday = 0;
-    } else {
-        self.usedSecondsToday = [ud integerForKey:kUsedSecondsKey];
+- (void)sharedStoreChanged {
+    [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidUpdateNotification object:self];
+    if (self.isTimeExpired) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidExpireNotification object:self];
     }
 }
 
 - (NSInteger)dailyLimitMinutes {
-    return [[NSUserDefaults standardUserDefaults] integerForKey:kLimitMinutesKey];
+    return [SharedDayStore sharedStore].appLimitMinutes;
 }
 
 - (void)setDailyLimitMinutes:(NSInteger)dailyLimitMinutes {
-    [[NSUserDefaults standardUserDefaults] setInteger:dailyLimitMinutes forKey:kLimitMinutesKey];
+    [[SharedDayStore sharedStore] setAppLimitMinutes:dailyLimitMinutes];
+    [[NSUserDefaults standardUserDefaults] setInteger:dailyLimitMinutes forKey:[self legacyKeys][@"limit"]];
     [[NSUserDefaults standardUserDefaults] synchronize];
     [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidUpdateNotification object:self];
 }
 
+- (NSInteger)sharedDailyLimitMinutes {
+    return [SharedDayStore sharedStore].sharedDailyLimitMinutes;
+}
+
+- (void)setSharedDailyLimitMinutes:(NSInteger)sharedDailyLimitMinutes {
+    [[SharedDayStore sharedStore] setSharedDailyLimitMinutes:sharedDailyLimitMinutes];
+    [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidUpdateNotification object:self];
+}
+
+- (NSInteger)usedSecondsToday {
+    [[SharedDayStore sharedStore] reload];
+    return [SharedDayStore sharedStore].appUsedSecondsToday;
+}
+
 - (NSInteger)remainingSecondsToday {
-    NSInteger limitMin = self.dailyLimitMinutes;
-    if (limitMin <= 0) return 999999; // Unlimited
-    NSInteger rem = (limitMin * 60) - self.usedSecondsToday;
-    return MAX(0, rem);
+    SharedDayStore *st = [SharedDayStore sharedStore];
+    [st reload];
+    NSInteger sharedRem = 999999;
+    NSInteger appRem = 999999;
+    if (st.sharedDailyLimitMinutes > 0) {
+        sharedRem = MAX(0, st.sharedDailyLimitMinutes * 60 - st.sharedUsedSecondsToday);
+    }
+    if (st.appLimitMinutes > 0) {
+        appRem = MAX(0, st.appLimitMinutes * 60 - st.appUsedSecondsToday);
+    }
+    return MIN(sharedRem, appRem);
 }
 
 - (BOOL)isTimeExpired {
-    if (self.dailyLimitMinutes <= 0) return NO;
-    return (self.remainingSecondsToday <= 0);
+    SharedDayStore *st = [SharedDayStore sharedStore];
+    [st reload];
+    BOOL sharedOut = (st.sharedDailyLimitMinutes > 0) && (st.sharedUsedSecondsToday >= st.sharedDailyLimitMinutes * 60);
+    BOOL appOut = (st.appLimitMinutes > 0) && (st.appUsedSecondsToday >= st.appLimitMinutes * 60);
+    return sharedOut || appOut;
 }
 
 - (BOOL)shouldLockAppNow {
@@ -84,6 +120,7 @@ static NSString * const kParentPINKey    = @"arcade_parent_pin";
 }
 
 - (void)startTicking {
+    [[SharedDayStore sharedStore] reload];
     if (self.timer) return;
     self.timer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                   target:self
@@ -95,35 +132,18 @@ static NSString * const kParentPINKey    = @"arcade_parent_pin";
 - (void)stopTicking {
     [self.timer invalidate];
     self.timer = nil;
-    [self persistUsage];
-}
-
-- (void)persistUsage {
-    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    [ud setObject:[self todayString] forKey:kUsedDateKey];
-    [ud setInteger:self.usedSecondsToday forKey:kUsedSecondsKey];
-    [ud synchronize];
+    [[SharedDayStore sharedStore] reload];
 }
 
 - (void)tick:(NSTimer *)t {
+    (void)t;
     if ([UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
 
-    NSString *today = [self todayString];
-    NSString *storedDate = [[NSUserDefaults standardUserDefaults] stringForKey:kUsedDateKey];
-    if (![storedDate isEqualToString:today]) {
-        [self syncDateAndLoadUsage];
-        [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidUpdateNotification object:self];
-        return;
-    }
-
-    if (self.dailyLimitMinutes <= 0) return;
-
+    SharedDayStore *st = [SharedDayStore sharedStore];
+    [st reload];
     BOOL wasExpired = self.isTimeExpired;
     if (!wasExpired) {
-        self.usedSecondsToday += 1;
-        if (self.usedSecondsToday % 5 == 0 || self.isTimeExpired) {
-            [self persistUsage];
-        }
+        [st addActiveSecond];
     }
 
     [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidUpdateNotification object:self];
@@ -141,19 +161,18 @@ static NSString * const kParentPINKey    = @"arcade_parent_pin";
 }
 
 - (void)grantBonusMinutes:(NSInteger)minutes {
-    self.usedSecondsToday = MAX(0, self.usedSecondsToday - (minutes * 60));
-    [self persistUsage];
+    [[SharedDayStore sharedStore] grantBonusMinutes:minutes];
     [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidUpdateNotification object:self];
 }
 
 - (void)resetTodayUsage {
-    self.usedSecondsToday = 0;
-    [self persistUsage];
+    [[SharedDayStore sharedStore] resetTodayUsage];
     [[NSNotificationCenter defaultCenter] postNotificationName:TimeLimitDidUpdateNotification object:self];
 }
 
 - (NSString *)formattedRemainingTime {
-    if (self.dailyLimitMinutes <= 0) return @"Unlimited";
+    SharedDayStore *st = [SharedDayStore sharedStore];
+    if (st.sharedDailyLimitMinutes <= 0 && st.appLimitMinutes <= 0) return @"Unlimited";
     NSInteger rem = self.remainingSecondsToday;
     if (rem <= 0) return @"0m left";
     NSInteger mins = rem / 60;
@@ -165,18 +184,18 @@ static NSString * const kParentPINKey    = @"arcade_parent_pin";
 }
 
 - (BOOL)verifyParentPIN:(NSString *)pin {
-    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:kParentPINKey];
+    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:self.pinKey];
     if (!saved || saved.length == 0) saved = @"1234";
     return [pin isEqualToString:saved];
 }
 
 - (void)setParentPIN:(NSString *)pin {
-    [[NSUserDefaults standardUserDefaults] setObject:pin forKey:kParentPINKey];
+    [[NSUserDefaults standardUserDefaults] setObject:pin forKey:self.pinKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
 - (BOOL)hasCustomParentPIN {
-    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:kParentPINKey];
+    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:self.pinKey];
     return (saved.length > 0);
 }
 

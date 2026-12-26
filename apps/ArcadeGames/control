@@ -1,9 +1,9 @@
 Package: com.whiting.arcadegames
 Name: Arcade Games
-Version: 1.1.0
+Version: 1.1.1
 Architecture: iphoneos-arm
 Description: 11 classic retro arcade games (1971-1981) with iPad touch controls
-Maintainer: Dan Whiting
-Author: Dan Whiting
+Maintainer: WhitingFamilyFun
+Author: WhitingFamilyFun
 Section: Utilities
 Depends: firmware (>= 9.0)

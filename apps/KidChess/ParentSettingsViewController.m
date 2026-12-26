@@ -1,6 +1,7 @@
 #import "ParentSettingsViewController.h"
 #import "LichessClient.h"
 #import "TimeLimitManager.h"
+#import "ParentTimeLimitPanel.h"
 #import <CoreImage/CoreImage.h>
 
 @interface ParentSettingsViewController ()
@@ -8,8 +9,7 @@
 @property (nonatomic, strong) UILabel *accountStatusLabel;
 @property (nonatomic, strong) UISwitch *internetSwitch;
 @property (nonatomic, strong) UISwitch *friendsSwitch;
-@property (nonatomic, strong) UISegmentedControl *limitSeg;
-@property (nonatomic, strong) UILabel *usageLabel;
+@property (nonatomic, strong) ParentTimeLimitPanel *timePanel;
 @end
 
 @implementation ParentSettingsViewController
@@ -129,42 +129,14 @@
 
     y += 148;
 
-    // Section 3: Daily Time Limit
-    UIView *card3 = [self cardWithFrame:CGRectMake(x, y, w, 210)];
-    [self.view addSubview:card3];
-
-    [card3 addSubview:[self sectionLabel:@"Daily Time Limit" frame:CGRectMake(20, 14, w - 40, 26)]];
-
-    self.limitSeg = [[UISegmentedControl alloc] initWithItems:@[@"30 min", @"45 min", @"60 min", @"90 min", @"Unlimited"]];
-    self.limitSeg.frame = CGRectMake(20, 48, w - 40, 36);
-    NSInteger curLim = [TimeLimitManager sharedManager].dailyLimitMinutes;
-    NSInteger selIdx = 2;
-    if (curLim == 30) selIdx = 0;
-    else if (curLim == 45) selIdx = 1;
-    else if (curLim == 60) selIdx = 2;
-    else if (curLim == 90) selIdx = 3;
-    else if (curLim <= 0) selIdx = 4;
-    self.limitSeg.selectedSegmentIndex = selIdx;
-    [self.limitSeg addTarget:self action:@selector(limitChanged) forControlEvents:UIControlEventValueChanged];
-    [card3 addSubview:self.limitSeg];
-
-    self.usageLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 94, w - 40, 24)];
-    self.usageLabel.font = [UIFont systemFontOfSize:15];
-    self.usageLabel.textColor = [UIColor darkGrayColor];
-    [card3 addSubview:self.usageLabel];
-    [self refreshUsageLabel];
-
-    UIButton *bonusBtn = [self pillButton:@"+15 Min Today" color:[UIColor colorWithRed:0.20 green:0.48 blue:0.80 alpha:1.0] frame:CGRectMake(20, 136, 150, 40)];
-    [bonusBtn addTarget:self action:@selector(bonusTapped) forControlEvents:UIControlEventTouchUpInside];
-    [card3 addSubview:bonusBtn];
-
-    UIButton *resetBtn = [self pillButton:@"Reset Today" color:[UIColor colorWithRed:0.85 green:0.52 blue:0.12 alpha:1.0] frame:CGRectMake(184, 136, 140, 40)];
-    [resetBtn addTarget:self action:@selector(resetTapped) forControlEvents:UIControlEventTouchUpInside];
-    [card3 addSubview:resetBtn];
-
-    UIButton *pinBtn = [self pillButton:@"Change PIN" color:[UIColor colorWithRed:0.35 green:0.38 blue:0.45 alpha:1.0] frame:CGRectMake(338, 136, 140, 40)];
-    [pinBtn addTarget:self action:@selector(changePINTapped) forControlEvents:UIControlEventTouchUpInside];
-    [card3 addSubview:pinBtn];
+    self.timePanel = [[ParentTimeLimitPanel alloc] initWithFrame:CGRectMake(x, y, w, 292)
+                                                          title:@"KidChess — Daily Time Limits"
+                                                           host:self];
+    __weak typeof(self) weakSelf = self;
+    self.timePanel.onChanged = ^{
+        if (weakSelf.onSettingsChanged) weakSelf.onSettingsChanged();
+    };
+    [self.view addSubview:self.timePanel];
 }
 
 - (UIView *)cardWithFrame:(CGRect)f {
@@ -207,9 +179,7 @@
 }
 
 - (void)refreshUsageLabel {
-    TimeLimitManager *tm = [TimeLimitManager sharedManager];
-    NSInteger usedMin = tm.usedSecondsToday / 60;
-    self.usageLabel.text = [NSString stringWithFormat:@"Used today: %ld min  •  Remaining: %@", (long)usedMin, [tm formattedRemainingTime]];
+    [self.timePanel refresh];
 }
 
 - (void)verifyTokenTapped {
@@ -258,39 +228,10 @@
     if (self.onSettingsChanged) self.onSettingsChanged();
 }
 
-- (void)limitChanged {
-    NSInteger vals[5] = {30, 45, 60, 90, 0};
-    [TimeLimitManager sharedManager].dailyLimitMinutes = vals[self.limitSeg.selectedSegmentIndex];
-    [self refreshUsageLabel];
-}
-
-- (void)bonusTapped {
-    [[TimeLimitManager sharedManager] grantBonusMinutes:15];
-    [self refreshUsageLabel];
-}
-
-- (void)resetTapped {
-    [[TimeLimitManager sharedManager] resetTodayUsage];
-    [self refreshUsageLabel];
-}
-
-- (void)changePINTapped {
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Change Parent PIN"
-                                                               message:@"Enter a new 4-digit PIN:"
-                                                        preferredStyle:UIAlertControllerStyleAlert];
-    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
-        tf.keyboardType = UIKeyboardTypeNumberPad;
-        tf.secureTextEntry = YES;
-        tf.placeholder = @"New PIN";
-    }];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        NSString *p = ac.textFields.firstObject.text;
-        if (p.length >= 4) {
-            [[TimeLimitManager sharedManager] setParentPIN:p];
-        }
-    }]];
-    [self presentViewController:ac animated:YES completion:nil];
+- (void)closeTapped {
+    [self.timePanel applyFields];
+    [self.view endEditing:YES];
+    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (UIImage *)qrImageForString:(NSString *)str size:(CGFloat)size {
@@ -307,10 +248,6 @@
     UIImage *img = [UIImage imageWithCGImage:cgImg];
     CGImageRelease(cgImg);
     return img;
-}
-
-- (void)closeTapped {
-    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 @end

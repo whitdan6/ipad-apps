@@ -1,0 +1,8 @@
+Package: com.whiting.christmasbingo
+Name: Bingo
+Version: 2.0.4
+Section: Games
+Architecture: iphoneos-arm
+Author: Whiting Family
+Maintainer: Whiting Family
+Description: Bingo for iPads — holiday and party themes, host caller, local Wi-Fi join, browser join, dinosaurs and unicorns on every card.

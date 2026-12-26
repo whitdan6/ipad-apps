@@ -1,9 +1,9 @@
 Package: com.whiting.kidcoloring
 Name: Kids Studio (Coloring)
 Depends: firmware (>= 9.0)
-Version: 1.2.10
+Version: 1.2.11
 Architecture: iphoneos-arm
-Description: Kids Studio 1.2.9 — color/trace ←→, bottom tools, TRACE curves+stroke order, dino art match.
+Description: Kids Studio 1.2.11 — shared daily timer, parent bar, color/trace, TRACE curves+stroke order.
 Maintainer: Dan Whiting
 Author: Dan Whiting
 Section: Games

@@ -23,7 +23,7 @@ See [`../../docs/AI_README_FIRST.md`](../../docs/AI_README_FIRST.md) for shared 
    ```bash
    ./build_deb.sh
    ```
-   Outputs `com.whiting.tuxracer_1.0.0_iphoneos-arm.deb` (gitignored).
+   Outputs `com.whiting.tuxracer_1.0.1_iphoneos-arm.deb` (gitignored).
 
 ## License
 - Upstream Extreme Tux Racer / `tuxracer-touch` engine & assets: **GNU GPLv2** (`LICENSE.GPLv2`).

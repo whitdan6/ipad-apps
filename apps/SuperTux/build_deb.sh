@@ -165,6 +165,10 @@ clang "${COMMON_FLAGS[@]}" -fobjc-arc -Wno-deprecated-declarations \
 clang "${COMMON_FLAGS[@]}" -fobjc-arc -Wno-deprecated-declarations \
   -c "$SRC_PATH/TimeLimitManager.m" -o "$OBJ/TimeLimitManager.o"
 clang "${COMMON_FLAGS[@]}" -fobjc-arc -Wno-deprecated-declarations \
+  -c "$SRC_PATH/SharedDayStore.m" -o "$OBJ/SharedDayStore.o"
+clang "${COMMON_FLAGS[@]}" -fobjc-arc -Wno-deprecated-declarations \
+  -c "$SRC_PATH/ParentTimeLimitPanel.m" -o "$OBJ/ParentTimeLimitPanel.o"
+clang "${COMMON_FLAGS[@]}" -fobjc-arc -Wno-deprecated-declarations \
   -c "$SRC_PATH/STParentTimeSettingsViewController.m" -o "$OBJ/STParentTimeSettingsViewController.o"
 clang++ "${COMMON_FLAGS[@]}" -fobjc-arc -std=gnu++98 -stdlib=libc++ -isystem "$CXXINC" \
   -Wno-deprecated-declarations \

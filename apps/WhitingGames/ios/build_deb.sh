@@ -142,7 +142,7 @@ make_tgz(os.path.join(pkg, "DEBIAN"), os.path.join(work, "control.tar.gz"), ".")
 make_tgz(os.path.join(pkg, "Applications"), os.path.join(work, "data.tar.gz"), "./Applications")
 PYTAR
 
-DEB_OUT="$BUILD/WhitingGames_1.0.3_iphoneos-arm.deb"
+DEB_OUT="$BUILD/WhitingGames_1.0.4_iphoneos-arm.deb"
 rm -f "$DEB_OUT"
 python3 - "$DEB_WORK" "$DEB_OUT" << 'PYDEB'
 import os, sys, time

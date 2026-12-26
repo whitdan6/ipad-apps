@@ -1,9 +1,9 @@
 Package: com.whiting.liquidwars
 Name: Liquid Wars
-Version: 1.1.2
+Version: 1.1.3
 Architecture: iphoneos-arm
 Depends: firmware (>= 9.0)
 Description: Native UIKit/OpenGL ES Liquid Wars — solo vs AI plus Multipeer LAN host/join on home Wi-Fi/hotspot (iOS 9.3.5 armv7).
-Maintainer: Dan Whiting
-Author: Dan Whiting (engine: DerGoogler / Jimmy Böhm, MIT)
+Maintainer: Whiting Family
+Author: Whiting Family (engine: DerGoogler / Jimmy Böhm, MIT)
 Section: Games

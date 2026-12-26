@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-VERSION="1.0.5"
+VERSION="1.0.6"
 if [ -z "${SDK:-}" ]; then
   for cand in \
     "$ROOT/../.sdk/iPhoneOS14.5.sdk" \

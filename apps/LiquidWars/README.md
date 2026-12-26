@@ -9,8 +9,8 @@ Port of [DerGoogler/liquid-wars](https://github.com/DerGoogler/liquid-wars) (And
 ## Bundle
 
 - **ID:** `com.whiting.liquidwars`
-- **Version:** `1.1.2`
-- **Deb:** `com.whiting.liquidwars_1.1.2_iphoneos-arm.deb` (gitignored; rebuild locally)
+- **Version:** `1.1.3`
+- **Deb:** `com.whiting.liquidwars_1.1.3_iphoneos-arm.deb` (gitignored; rebuild locally)
 
 ## Features
 
@@ -20,7 +20,7 @@ Port of [DerGoogler/liquid-wars](https://github.com/DerGoogler/liquid-wars) (And
 - Team / map / match-length / army size pickers
 - Multi-touch army control (up to 5 fingers)
 - Bundled map assets from upstream; no ads
-- Parental-control bar: remaining time, Parent PIN (`1234` default), daily limit, and +15 Min Today. Kids can finish the current match before locking.
+- Parental-control bar: remaining time, Parent PIN (`1234` default), shared daily limit, an optional app cap, and +15 Min Today. Kids can finish the current match before locking.
 
 ## Build
 

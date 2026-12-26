@@ -1,6 +1,6 @@
 # KidChess (`com.whiting.kidchess`)
 
-Standalone, kid-friendly chess app for jailbroken **iPad mini (iOS 9.3.5, `armv7`)** powered by Lichess's open-source HTTP/NDJSON APIs—with **zero chat, zero DMs, and no external links**. Version **1.2.0**.
+Standalone, kid-friendly chess app for jailbroken **iPad mini (iOS 9.3.5, `armv7`)** powered by Lichess's open-source HTTP/NDJSON APIs—with **zero chat, zero DMs, and no external links**. Version **1.2.1**.
 
 ## Features
 - **Play:**
@@ -12,7 +12,7 @@ Standalone, kid-friendly chess app for jailbroken **iPad mini (iOS 9.3.5, `armv7
 - **Learn (Chess Academy):** Interactive lessons across **Tactics**, **Openings**, **Endgames**, **Basics**, and **Coordinate Trainer**.
 - **Captured Pieces Sidebar:** Displays captured pieces and material advantage (`+3`, etc.) alongside the board.
 - **Separate Piece Icons & Board Colors:** Mix and match **Piece Icons** (*Classic Staunton*, *Wizard's Chess (Harry Potter)*, *Space Explorer*, *Block Kingdom* with `K/Q/R/B/N/P` badges) and **Board Colors** (*Classic Oak*, *Hogwarts Stone*, *Tournament Emerald*, *Ocean Blue*, *Midnight Slate*, *Coral Sunset*).
-- **1-Hour Daily Time Limit & Parent Settings:** Default PIN `1234`. Includes a scannable QR code for `lichess.org/account/oauth/token/create` pre-filled with the 5 required scopes (`challenge:read`, `challenge:write`, `puzzle:read`, `puzzle:write`, `board:play`), internet/friend toggles, and bonus time controls.
+- **Shared daily timer and Parent Settings:** Default PIN `1234`. Includes a scannable QR code for `lichess.org/account/oauth/token/create` pre-filled with the 5 required scopes (`challenge:read`, `challenge:write`, `puzzle:read`, `puzzle:write`, `board:play`), internet/friend toggles, and bonus time controls.
 
 ## Build & Deploy
 Requires `iPhoneOS14.5.sdk` and `ldid` (see [`docs/AI_README_FIRST.md`](../../docs/AI_README_FIRST.md)).
@@ -22,9 +22,9 @@ cd "apps/KidChess"
 ./build_deb.sh
 ```
 
-Deploy `KidChess_1.2.0_iphoneos-arm.deb` to all awake iPads:
+Deploy `KidChess_1.2.1_iphoneos-arm.deb` to all awake iPads:
 ```zsh
-DEB="apps/KidChess/KidChess_1.2.0_iphoneos-arm.deb"
+DEB="apps/KidChess/KidChess_1.2.1_iphoneos-arm.deb"
 # FLEET_IPS = local space-separated kid-fleet IPs (not committed)
 for ip in $FLEET_IPS; do
   echo "=== $ip ==="

@@ -1,9 +1,9 @@
 Package: com.whiting.jumpnbump
 Name: Jump n Bump
-Version: 1.0.5
+Version: 1.0.6
 Architecture: iphoneos-arm
 Depends: firmware (>= 9.0)
 Description: Native UIKit Jump n Bump with original jumpbump.dat sprites/level — solo vs AI plus Multipeer LAN host/join (iOS 9.3.5 armv7).
-Maintainer: Dan Whiting
-Author: Dan Whiting
+Maintainer: Whiting Family
+Author: Whiting Family
 Section: Games
