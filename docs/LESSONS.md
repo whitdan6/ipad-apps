@@ -19,7 +19,7 @@ Read [`AI_README_FIRST.md`](AI_README_FIRST.md) first. This page is a short “d
 |---------|---------|
 | Native clang + `build_deb.sh` + `ldid` | KidChess, KidColoring, VoltOBD, P1S |
 | HTML5 in UIWebView (ES5) | Games |
-| Hybrid JS + JavaScriptCore host | WhitingGames |
+| HTML5 in UIWebView (ES5) | Arcade Games |
 | Sidecar bridge on always-on PC | P1S-Controller `windows-bridge/` |
 | Config via example file only | `config.example.json` (never commit secrets) |
 

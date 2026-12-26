@@ -1,8 +1,8 @@
 # Dart 3.13.2 on iOS 9.3.5 (armv7)
 
 Verified on the iPad mini 1 on 2026-12-12: 32 checks in `test/probe.dart` (64-bit integers, doubles, SIMD, garbage
-collection, isolates, timers, files, sockets, FFI calls and callbacks) and all 90 unit tests of the Whiting Games rules.
-A hello program takes 0.04 s from start to exit; the 90 tests take 0.24 s.
+collection, isolates, timers, files, sockets, FFI calls and callbacks).
+A hello program takes 0.04 s from start to exit.
 
 The changes are on `TimWhiting/sdk`: `ios9-armv7` (3.15.0-252.0.dev) and `ios9-armv7-3.13.2`. The engine build uses the
 first. The steps below build Dart alone, and were last run with the second.

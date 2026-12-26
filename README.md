@@ -27,7 +27,6 @@ Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) 
 | [KidChess](apps/KidChess/) | Chess app with offline bots, local Wi-Fi play, puzzles, lessons, and a Lichess client with no chat |
 | [Games](apps/Games/) | HTML5 game shelf in a `UIWebView`, including Dragon Hop, Flamingo Run, Penguin Maze, and Eagle Dive |
 | [Arcade Games](apps/ArcadeGames/) | Classic 1971–1981 arcade games with touch controls |
-| [Whiting Games](apps/WhitingGames/) | Flylo, Flixx, Fireworks, Glum, and Azul, with pass-and-play and a local Wi-Fi host |
 | [Jump n Bump](apps/JumpnBump/) | Native Jump n Bump with solo play and local multiplayer |
 | [Liquid Wars](apps/LiquidWars/) | Native OpenGL ES Liquid Wars with solo play and local multiplayer |
 | [SuperTux](apps/SuperTux/) | Native SuperTux 0.1.3 port with touch controls |
@@ -44,7 +43,7 @@ Several games and learning apps share one daily time limit and one parent PIN. P
 |------|----------------|
 | [iPad App Pusher](mac-tools/iPad%20App%20Pusher/) | Mac window and command-line tool that installs built `.deb` files over SSH, up to 4 iPads at a time |
 | [app-creator](app-creator/) | Scaffolds a new native app or HTML5 game, checks the iOS 9 build rules, and can deploy a package |
-| [flutter-ios9](flutter-ios9/) | Prototype work to run a Flutter build of Whiting Games on this iPad |
+| [flutter-ios9](flutter-ios9/) | Prototype work to run Flutter on this iPad |
 | [MyApp sample](samples/MyApp/) | Small native sample app used while scaffolding new projects |
 
 Device names and addresses stay in a local `fleet.json` on the Mac. This repository ships only [`app-creator/config/fleet.example.json`](app-creator/config/fleet.example.json).

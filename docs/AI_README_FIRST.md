@@ -91,9 +91,8 @@ Read this file first before compiling, packaging, or deploying any app for prima
 - **Completed Work:** Shuffled playlist playback (`0.0.1-40+debug`) and live detail-screen download button progress (`Downloading 0%` → `Downloading 42%` → `Downloaded` + disabled, `Retry Download` on failure, 5% throttled manifest writes).
 - **Remaining Roadmap:** Deeper offline hierarchy (`Show -> Season -> Episodes`, `Artist -> Album -> Songs`), server-transcoded H.264/AAC downloads, and Plex account HTTPS/Relay server discovery.
 
-### Games (`com.browens.games`) & WhitingGames
+### Games (`com.browens.games`)
 - **Games:** `apps/Games/` — HTML5 games wrapped in `UIWebView` (`Games.app`), with a parental-control bar (time left, Parent PIN `1234` default, +15 Min Today). Kids can finish an in-progress game before locking on return to `index.html`. Current wrapper build `1.1.6`. (`ios/build.sh` / `ios/build_deb.sh` use `iPhoneOS14.5.sdk`, `-mno-thumb`, and `ldid`.)
-- **WhitingGames:** `apps/WhitingGames/` — iOS 9.3.5 port of Flylo, Flixx, Fireworks, and Glum with Pass & Play, embedded `JavaScriptCore` Wi-Fi host on port `8085`, and parental-control bar. Current build `1.0.1` (`ios/build_deb.sh`).
 
 ### KidChess (`com.whiting.kidchess`)
 - **Path:** `apps/KidChess/`
@@ -145,16 +144,14 @@ Read this file first before compiling, packaging, or deploying any app for prima
 
 ## 8. Flutter on iOS 9.3.5 / armv7 (`flutter-ios9/`)
 
-Prototype path to run **current Flutter** (master / 3.47.2 lineage) on the iPad mini 1. Plan + status: [`docs/flutter-ios9-plan.md`](flutter-ios9-plan.md).
+Prototype path to run **current Flutter** (master / 3.47.2 lineage) on the iPad mini 1.
 
 | Piece | Path | Role |
 |---|---|---|
 | Dart runtime | `flutter-ios9/dart/` | Dart AOT on armv7 iOS 9 (`--no-use-integer-division`; link vs 9.3 SDK; built-in CA roots) |
 | Swift bridge | `flutter-ios9/swift/` | Compile Flutter Swift with **swift.org 5.6.3**, ship **5.1.5** armv7 runtimes; **no Thumb** (Xcode 27 `ld-prime` Thumb bit bug) |
 | Engine | `flutter-ios9/engine/` | Forks `TimWhiting/flutter` + `TimWhiting/sdk` branches `ios9-armv7` (and `ios9-armv7-3.47.2`); Impeller GLES / `CAEAGLLayer`; UIKit compat shims |
-| App | `flutter-ios9/whiting-games/` | Builds `WhitingGamesFlutter.app` (`com.example.flutterGames`); SSH `install.sh` (not `.deb` yet) |
 
-- **Game:** Whiting Games (Flylo / friends) as a Flutter app — **online play works**; offline rounds + computer players **not done**.
-- **Status:** prototype / engineering proof that runs on device (counter @ 60 fps, ~35 MB; Flylo frame gaps OK). **Not shippable** for kid fleet until offline/bots, packaging (`.deb` or clear install), and a memory/perf pass.
+- **Status:** prototype / engineering proof that runs on device (counter @ 60 fps, ~35 MB). **Not shippable** for kid fleet until packaging and a memory/perf pass.
 - **Toolchain constraints:** armv7-only; AOT release only (no hot reload/JIT); OpenGL ES 2 Impeller (no Metal); system partition ~100 MB free — keep large payloads off `/`; thrash glyph atlas sizing; 32-bit iOS ABI quirks for Dart↔C (`test/abi.dart`).
 - **Do not** treat stock Flutter/`flutter build ios` as sufficient — use the forked engine + scripts under `flutter-ios9/`.
