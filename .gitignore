@@ -45,3 +45,7 @@
 
 # Local secrets
 **/Secrets.plist
+
+# Scriptures: official Church downloads and the generated content pack stay local
+apps/Scriptures/downloads/
+apps/Scriptures/content/

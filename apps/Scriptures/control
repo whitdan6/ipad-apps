@@ -1,0 +1,8 @@
+Package: com.whiting.scriptures
+Name: Scriptures
+Version: 1.0.3
+Section: Education
+Architecture: iphoneos-arm
+Author: Whiting Family
+Maintainer: Whiting Family
+Description: Scripture reader with study helps, Scripture Golf, Hymns, Children's Songbook, and Hymns for Home and Church.

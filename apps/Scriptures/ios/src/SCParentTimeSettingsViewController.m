@@ -1,0 +1,61 @@
+#import "SCParentTimeSettingsViewController.h"
+#import "ParentTimeLimitPanel.h"
+
+@interface SCParentTimeSettingsViewController ()
+@property (nonatomic, strong) ParentTimeLimitPanel *panel;
+@end
+
+@implementation SCParentTimeSettingsViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithRed:0.95 green:0.96 blue:0.98 alpha:1.0];
+
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 60)];
+    header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    header.backgroundColor = [UIColor colorWithRed:0.16 green:0.36 blue:0.70 alpha:1.0];
+    [self.view addSubview:header];
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, 14, 300, 32)];
+    title.text = @"Parent Settings";
+    title.textColor = [UIColor whiteColor];
+    title.font = [UIFont boldSystemFontOfSize:22];
+    [header addSubview:title];
+
+    UIButton *doneBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    doneBtn.frame = CGRectMake(header.bounds.size.width - 100, 14, 80, 32);
+    doneBtn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [doneBtn setTitle:@"Done" forState:UIControlStateNormal];
+    [doneBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    doneBtn.titleLabel.font = [UIFont boldSystemFontOfSize:18];
+    [doneBtn addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:doneBtn];
+
+    CGFloat w = MIN(600, self.view.bounds.size.width - 40);
+    CGFloat x = (self.view.bounds.size.width - w) * 0.5;
+    self.panel = [[ParentTimeLimitPanel alloc] initWithFrame:CGRectMake(x, 88, w, 292)
+                                                      title:@"Scriptures — Daily Time Limits"
+                                                       host:self];
+    self.panel.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    __weak typeof(self) weakSelf = self;
+    self.panel.onChanged = ^{
+        if (weakSelf.onSettingsChanged) weakSelf.onSettingsChanged();
+    };
+    [self.view addSubview:self.panel];
+}
+
+- (void)closeTapped {
+    [self.panel applyFields];
+    [self.view endEditing:YES];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (BOOL)shouldAutorotate {
+    return YES;
+}
+
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return UIInterfaceOrientationMaskAll;
+}
+
+@end
