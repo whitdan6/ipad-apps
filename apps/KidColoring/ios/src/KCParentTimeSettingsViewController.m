@@ -34,7 +34,7 @@
 
     CGFloat w = MIN(600, self.view.bounds.size.width - 40);
     CGFloat x = (self.view.bounds.size.width - w) * 0.5;
-    self.panel = [[ParentTimeLimitPanel alloc] initWithFrame:CGRectMake(x, 88, w, 292)
+    self.panel = [[ParentTimeLimitPanel alloc] initWithFrame:CGRectMake(x, 88, w, 340)
                                                       title:@"Coloring — Daily Time Limits"
                                                        host:self];
     self.panel.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;

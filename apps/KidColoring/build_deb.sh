@@ -14,7 +14,7 @@ fi
 BUILD="$ROOT/build"
 PKG="$BUILD/pkg"
 APP="$PKG/Applications/KidColoring.app"
-VERSION="1.2.15"
+VERSION="1.2.18"
 
 rm -rf "$BUILD"
 mkdir -p "$APP" "$PKG/DEBIAN" "$APP/pages"
@@ -141,6 +141,22 @@ chmod 644 "$APP"/dino-*.png "$APP"/fairy-*.png "$APP"/equip-*.png 2>/dev/null ||
 chmod 755 "$APP/KidColoring"
 rmdir "$APP/pages" 2>/dev/null || true
 
+# Voice clips live on the data partition; the system partition is nearly full.
+VOICE="$PKG/var/mobile/Library/KidColoring/voice"
+mkdir -p "$VOICE"
+VOICE_COUNT=0
+for clip in "$ROOT"/voice/*.caf; do
+  [ -f "$clip" ] || continue
+  cp "$clip" "$VOICE/"
+  VOICE_COUNT=$((VOICE_COUNT+1))
+done
+if [ "$VOICE_COUNT" -ne 130 ]; then
+  echo "ERROR: expected 130 voice clips (26 letters + 26 sounds + 78 creatures), found $VOICE_COUNT" >&2
+  exit 1
+fi
+chmod 755 "$PKG/var/mobile/Library/KidColoring" "$VOICE"
+chmod 644 "$VOICE"/*.caf
+
 # control
 python3 - "$ROOT/control" "$PKG/DEBIAN/control" "$VERSION" << 'PY'
 import sys
@@ -151,7 +167,7 @@ for line in lines:
     if line.startswith("Version:"):
         out.append("Version: " + ver)
     elif line.startswith("Description:"):
-        out.append("Description: Kids Studio 1.2.15 — letter cycle after coloring, shared daily timer, parent bar.")
+        out.append("Description: Kids Studio " + ver + " — recorded voice audio, letter cycle after coloring, shared daily timer, parent bar.")
     else:
         out.append(line)
 open(dst, "w", newline="\n").write("\n".join(out) + "\n")
@@ -164,6 +180,8 @@ chmod 644 /Applications/KidColoring.app/Icon.png /Applications/KidColoring.app/I
 chmod 755 /Applications/KidColoring.app/KidColoring 2>/dev/null || true
 rm -f /Applications/KidColoring.app/index.html /Applications/KidColoring.app/page-*.png 2>/dev/null || true
 chown -R mobile:mobile /var/mobile/Library/KidColoring 2>/dev/null || true
+chmod 755 /var/mobile/Library/KidColoring/voice 2>/dev/null || true
+chmod 644 /var/mobile/Library/KidColoring/voice/*.caf 2>/dev/null || true
 rm -rf /var/mobile/Library/Caches/Snapshots/com.whiting.kidcoloring \
        /var/mobile/Library/Caches/com.whiting.kidcoloring 2>/dev/null || true
 if [ -x /usr/bin/ldid ] || [ -x /usr/local/bin/ldid ] || command -v ldid >/dev/null 2>&1; then
@@ -201,7 +219,29 @@ def make_tgz(src_dir, out_tgz, arc_root):
                     tf.addfile(ti, f)
 
 make_tgz(os.path.join(pkg, "DEBIAN"), os.path.join(work, "control.tar.gz"), ".")
-make_tgz(os.path.join(pkg, "Applications"), os.path.join(work, "data.tar.gz"), "./Applications")
+def add_tree(tf, src_dir, arc_root, user, uid, group):
+    for root, dirs, files in os.walk(src_dir):
+        dirs.sort()
+        files.sort()
+        rel_dir = os.path.relpath(root, src_dir)
+        arc_dir = arc_root if rel_dir == "." else os.path.join(arc_root, rel_dir)
+        ti = tf.gettarinfo(root, arcname=arc_dir)
+        ti.uid = uid; ti.gid = uid; ti.uname = user; ti.gname = group
+        ti.pax_headers.clear()
+        tf.addfile(ti)
+        for fn in files:
+            fp = os.path.join(root, fn)
+            ti = tf.gettarinfo(fp, arcname=os.path.join(arc_dir, fn))
+            ti.uid = uid; ti.gid = uid; ti.uname = user; ti.gname = group
+            ti.pax_headers.clear()
+            with open(fp, "rb") as f:
+                tf.addfile(ti, f)
+
+with tarfile.open(os.path.join(work, "data.tar.gz"), "w:gz", format=tarfile.USTAR_FORMAT) as tf:
+    add_tree(tf, os.path.join(pkg, "Applications"), "./Applications", "root", 0, "wheel")
+    # Leave /var, /var/mobile and /var/mobile/Library out so their ownership is untouched.
+    add_tree(tf, os.path.join(pkg, "var/mobile/Library/KidColoring"),
+             "./var/mobile/Library/KidColoring", "mobile", 501, "mobile")
 PYTAR
 
 DEB_NAME="com.whiting.kidcoloring_${VERSION}_iphoneos-arm.deb"
@@ -238,7 +278,7 @@ lines = open(p, "rb").read().replace(b"\r\n", b"\n").replace(b"\r", b"\n").decod
 out=[]
 for line in lines:
     if line.startswith("Version:"): out.append("Version: "+ver)
-    elif line.startswith("Description:"): out.append("Description: Kids Studio 1.2.15 — letter cycle after coloring, shared daily timer, parent bar.")
+    elif line.startswith("Description:"): out.append("Description: Kids Studio " + ver + " — recorded voice audio, letter cycle after coloring, shared daily timer, parent bar.")
     else: out.append(line)
 open(p, "w", newline="\n").write("\n".join(out)+"\n")
 PY
@@ -247,4 +287,5 @@ file "$APP/KidColoring"
 otool -l "$APP/KidColoring" | grep -A5 LC_MAIN || true
 ls -lh "$DEB_OUT" "$ROOT/$DEB_NAME"
 echo "pages=$PAGE_COUNT"
+echo "voice=$VOICE_COUNT"
 echo "built $ROOT/$DEB_NAME"

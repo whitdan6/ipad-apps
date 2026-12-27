@@ -13,9 +13,11 @@ extern NSString * const SharedDayStoreDidChangeNotification;
 @property (nonatomic, readonly) NSInteger sharedUsedSecondsToday;
 @property (nonatomic, readonly) NSInteger appLimitMinutes; // 0 = no extra cap
 @property (nonatomic, readonly) NSInteger appUsedSecondsToday;
+@property (nonatomic, readonly) BOOL appTimerEnabled; // NO = this app ignores the timer
 
 - (void)setSharedDailyLimitMinutes:(NSInteger)minutes;
 - (void)setAppLimitMinutes:(NSInteger)minutes;
+- (void)setAppTimerEnabled:(BOOL)enabled;
 - (void)addActiveSecond;
 - (void)grantBonusMinutes:(NSInteger)minutes;
 - (void)resetTodayUsage;

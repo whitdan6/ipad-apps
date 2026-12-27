@@ -12,6 +12,7 @@ extern NSString * const TimeLimitDidExpireNotification;
 @property (nonatomic, readonly) NSInteger remainingSecondsToday;
 @property (nonatomic, readonly) BOOL isTimeExpired;
 @property (nonatomic, readonly) BOOL shouldLockAppNow;
+@property (nonatomic, assign) BOOL appTimerEnabled;
 
 + (instancetype)sharedManager;
 

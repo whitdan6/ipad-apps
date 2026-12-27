@@ -5,6 +5,7 @@
 @property (nonatomic, weak) UIViewController *host;
 @property (nonatomic, strong) UITextField *sharedField;
 @property (nonatomic, strong) UITextField *appField;
+@property (nonatomic, strong) UISwitch *timerSwitch;
 @property (nonatomic, strong) UILabel *usageLabel;
 @end
 
@@ -42,34 +43,43 @@
         self.appField = [self minuteField:CGRectMake(w - 130, 84, 110, 32)];
         [self addSubview:self.appField];
 
-        UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(20, 122, w - 40, 32)];
-        hint.text = @"0 means unlimited for the shared day, or no extra cap for this app.";
+        UILabel *timerLbl = [[UILabel alloc] initWithFrame:CGRectMake(20, 124, w - 100, 28)];
+        timerLbl.text = @"Timer for this app";
+        timerLbl.font = [UIFont systemFontOfSize:15];
+        [self addSubview:timerLbl];
+
+        self.timerSwitch = [[UISwitch alloc] initWithFrame:CGRectMake(w - 72, 122, 51, 31)];
+        [self.timerSwitch addTarget:self action:@selector(timerSwitchChanged) forControlEvents:UIControlEventValueChanged];
+        [self addSubview:self.timerSwitch];
+
+        UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(20, 158, w - 40, 32)];
+        hint.text = @"Off makes this app unlimited and leaves the shared day alone.";
         hint.font = [UIFont systemFontOfSize:12];
         hint.textColor = [UIColor grayColor];
         hint.numberOfLines = 2;
         [self addSubview:hint];
 
-        self.usageLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 156, w - 40, 36)];
+        self.usageLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 192, w - 40, 36)];
         self.usageLabel.font = [UIFont systemFontOfSize:14];
         self.usageLabel.textColor = [UIColor darkGrayColor];
         self.usageLabel.numberOfLines = 2;
         [self addSubview:self.usageLabel];
 
         CGFloat bw = (w - 64) / 3.0;
-        UIButton *bonusBtn = [self pillButton:@"+15 Min Today" color:[UIColor colorWithRed:0.20 green:0.48 blue:0.80 alpha:1.0] frame:CGRectMake(20, 200, bw, 42)];
+        UIButton *bonusBtn = [self pillButton:@"+15 Min Today" color:[UIColor colorWithRed:0.20 green:0.48 blue:0.80 alpha:1.0] frame:CGRectMake(20, 236, bw, 42)];
         [bonusBtn addTarget:self action:@selector(bonusTapped) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:bonusBtn];
 
-        UIButton *resetBtn = [self pillButton:@"Reset Today" color:[UIColor colorWithRed:0.85 green:0.52 blue:0.12 alpha:1.0] frame:CGRectMake(32 + bw, 200, bw, 42)];
+        UIButton *resetBtn = [self pillButton:@"Reset Today" color:[UIColor colorWithRed:0.85 green:0.52 blue:0.12 alpha:1.0] frame:CGRectMake(32 + bw, 236, bw, 42)];
         [resetBtn addTarget:self action:@selector(resetTapped) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:resetBtn];
 
-        UIButton *pinBtn = [self pillButton:@"Change PIN" color:[UIColor colorWithRed:0.35 green:0.38 blue:0.45 alpha:1.0] frame:CGRectMake(44 + bw * 2, 200, bw, 42)];
+        UIButton *pinBtn = [self pillButton:@"Change PIN" color:[UIColor colorWithRed:0.35 green:0.38 blue:0.45 alpha:1.0] frame:CGRectMake(44 + bw * 2, 236, bw, 42)];
         [pinBtn addTarget:self action:@selector(changePINTapped) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:pinBtn];
 
-        UILabel *note = [[UILabel alloc] initWithFrame:CGRectMake(20, 250, w - 40, 32)];
-        note.text = @"This app stops when its cap or the shared day is used up.";
+        UILabel *note = [[UILabel alloc] initWithFrame:CGRectMake(20, 286, w - 40, 40)];
+        note.text = @"This app stops when its cap or the shared day is used up, unless its timer is off.";
         note.font = [UIFont systemFontOfSize:12];
         note.textColor = [UIColor grayColor];
         note.textAlignment = NSTextAlignmentCenter;
@@ -116,6 +126,7 @@
     TimeLimitManager *tm = [TimeLimitManager sharedManager];
     self.sharedField.text = [NSString stringWithFormat:@"%ld", (long)tm.sharedDailyLimitMinutes];
     self.appField.text = [NSString stringWithFormat:@"%ld", (long)tm.dailyLimitMinutes];
+    self.timerSwitch.on = tm.appTimerEnabled;
     NSInteger appUsed = tm.usedSecondsToday / 60;
     self.usageLabel.text = [NSString stringWithFormat:@"This app used today: %ld min\nRemaining: %@", (long)appUsed, [tm formattedRemainingTime]];
 }
@@ -124,11 +135,16 @@
     TimeLimitManager *tm = [TimeLimitManager sharedManager];
     tm.sharedDailyLimitMinutes = [self parsedMinutes:self.sharedField.text];
     tm.dailyLimitMinutes = [self parsedMinutes:self.appField.text];
+    tm.appTimerEnabled = self.timerSwitch.on;
     [self refresh];
     if (self.onChanged) self.onChanged();
 }
 
 - (void)fieldChanged {
+    [self applyFields];
+}
+
+- (void)timerSwitchChanged {
     [self applyFields];
 }
 

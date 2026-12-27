@@ -14,6 +14,7 @@ static NSString * const kDarwinName = @"com.whiting.kidtime.changed";
     NSInteger _sharedUsedSecondsToday;
     NSInteger _appLimitMinutes;
     NSInteger _appUsedSecondsToday;
+    BOOL _appTimerEnabled;
     int _storeLockFD;
     int _storeLockDepth;
     NSString *_parentPIN;
@@ -22,6 +23,7 @@ static NSString * const kDarwinName = @"com.whiting.kidtime.changed";
 @property (nonatomic, assign) NSInteger sharedUsedSecondsToday;
 @property (nonatomic, assign) NSInteger appLimitMinutes;
 @property (nonatomic, assign) NSInteger appUsedSecondsToday;
+@property (nonatomic, assign) BOOL appTimerEnabled;
 @property (nonatomic, copy) NSString *bundleId;
 @property (nonatomic, assign) BOOL observing;
 @end
@@ -44,6 +46,7 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
     if (self) {
         self.bundleId = [[NSBundle mainBundle] bundleIdentifier] ?: @"unknown";
         _sharedDailyLimitMinutes = 60;
+        _appTimerEnabled = YES;
         _storeLockFD = -1;
         _storeLockDepth = 0;
         [self startObserving];
@@ -161,6 +164,8 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
     NSDictionary *mine = [apps objectForKey:self.bundleId];
     _appLimitMinutes = [[mine objectForKey:@"capMinutes"] integerValue];
     _appUsedSecondsToday = [[mine objectForKey:@"usedSeconds"] integerValue];
+    id timerOff = [mine objectForKey:@"timerOff"];
+    _appTimerEnabled = ![timerOff respondsToSelector:@selector(boolValue)] || ![timerOff boolValue];
     id pin = [state objectForKey:@"parentPIN"];
     _parentPIN = [pin isKindOfClass:[NSString class]] ? [pin copy] : nil;
 }
@@ -241,6 +246,13 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
     } notify:YES];
 }
 
+- (void)setAppTimerEnabled:(BOOL)enabled {
+    [self mutate:^(NSMutableDictionary *state) {
+        NSMutableDictionary *mine = [self appDictInState:state];
+        [mine setObject:@(!enabled) forKey:@"timerOff"];
+    } notify:YES];
+}
+
 - (void)ensureAppCapSeeded:(NSInteger)minutesIfMissing {
     int fd = [self lockFD];
     NSMutableDictionary *state = [self readStateUnlocked];
@@ -260,6 +272,8 @@ static void SharedDayDarwinCallback(CFNotificationCenterRef center, void *observ
         NSInteger sharedLimit = [[state objectForKey:@"dailyLimitMinutes"] integerValue];
         NSInteger sharedUsed = [[state objectForKey:@"usedSeconds"] integerValue];
         NSMutableDictionary *mine = [self appDictInState:state];
+        id timerOff = [mine objectForKey:@"timerOff"];
+        if ([timerOff respondsToSelector:@selector(boolValue)] && [timerOff boolValue]) return;
         NSInteger appCap = [[mine objectForKey:@"capMinutes"] integerValue];
         NSInteger appUsed = [[mine objectForKey:@"usedSeconds"] integerValue];
         BOOL sharedOpen = (sharedLimit <= 0) || (sharedUsed < sharedLimit * 60);

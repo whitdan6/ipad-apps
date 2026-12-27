@@ -1,9 +1,14 @@
 #import "KCSpeechHelper.h"
+#import "KCPageCatalog.h"
 #import <AVFoundation/AVFoundation.h>
 
-@interface KCSpeechHelper () <AVSpeechSynthesizerDelegate>
-@property (nonatomic, strong) AVSpeechSynthesizer *synth;
-@property (nonatomic, strong) NSMutableArray *queue; // NSString utterances
+// Voice clips are installed on the data partition to spare the system partition.
+static NSString * const kVoiceDir = @"/var/mobile/Library/KidColoring/voice";
+static const NSTimeInterval kClipGap = 0.25;
+
+@interface KCSpeechHelper () <AVAudioPlayerDelegate>
+@property (nonatomic, strong) AVAudioPlayer *player;
+@property (nonatomic, strong) NSMutableArray *queue; // NSString clip paths
 @end
 
 @implementation KCSpeechHelper
@@ -18,81 +23,84 @@
 - (instancetype)init {
     self = [super init];
     if (self) {
-        self.synth = [[AVSpeechSynthesizer alloc] init];
-        self.synth.delegate = self;
         self.queue = [NSMutableArray array];
     }
     return self;
 }
 
-- (NSString *)letterSpokenName:(NSString *)letter {
-    if (letter.length == 0) return @"";
-    // Full letter names for kids
-    static NSDictionary *names;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        names = @{
-            @"A":@"A", @"B":@"B", @"C":@"C", @"D":@"D", @"E":@"E", @"F":@"F",
-            @"G":@"G", @"H":@"H", @"I":@"I", @"J":@"J", @"K":@"K", @"L":@"L",
-            @"M":@"M", @"N":@"N", @"O":@"O", @"P":@"P", @"Q":@"Q", @"R":@"R",
-            @"S":@"S", @"T":@"T", @"U":@"U", @"V":@"V", @"W":@"W", @"X":@"X",
-            @"Y":@"Y", @"Z":@"Z"
-        };
-    });
-    NSString *u = [[letter substringToIndex:1] uppercaseString];
-    return names[u] ?: u;
+- (void)enqueueClip:(NSString *)name {
+    NSString *path = [kVoiceDir stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"caf"]];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        [self.queue addObject:path];
+    }
 }
 
-- (NSString *)letterPhoneticSound:(NSString *)letter {
-    // Kid-friendly phonemes (English)
-    static NSDictionary *sounds;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        sounds = @{
-            @"A":@"ah", @"B":@"buh", @"C":@"kuh", @"D":@"duh", @"E":@"eh",
-            @"F":@"fff", @"G":@"guh", @"H":@"huh", @"I":@"ih", @"J":@"juh",
-            @"K":@"kuh", @"L":@"lll", @"M":@"mmm", @"N":@"nnn", @"O":@"oh",
-            @"P":@"puh", @"Q":@"kwuh", @"R":@"rrr", @"S":@"sss", @"T":@"tuh",
-            @"U":@"uh", @"V":@"vvv", @"W":@"wuh", @"X":@"ks", @"Y":@"yuh", @"Z":@"zzz"
-        };
-    });
-    NSString *u = [[letter substringToIndex:1] uppercaseString];
-    return sounds[u] ?: u;
+- (NSString *)assetForCreature:(NSString *)creatureName letterIndex:(NSInteger)idx {
+    if (creatureName.length == 0) return nil;
+    for (NSString *theme in @[@"dino", @"fairy", @"equip"]) {
+        KCPageInfo *page = [KCPageCatalog pageForTheme:theme letterIndex:idx];
+        if ([page.creatureName isEqualToString:creatureName]) return page.assetName;
+    }
+    for (NSString *theme in @[@"dino", @"fairy", @"equip"]) {
+        for (KCPageInfo *page in [KCPageCatalog rewardPagesForTheme:theme]) {
+            if ([page.creatureName isEqualToString:creatureName]) return page.assetName;
+        }
+    }
+    return nil;
 }
 
 - (void)speakLetter:(NSString *)letter creatureName:(NSString *)creatureName {
     [self stop];
-    NSString *name = [self letterSpokenName:letter];
-    NSString *sound = [self letterPhoneticSound:letter];
-    NSString *creature = creatureName.length ? creatureName : @"";
+    if (letter.length == 0) return;
+    unichar c = [[[letter substringToIndex:1] lowercaseString] characterAtIndex:0];
+    if (c < 'a' || c > 'z') return;
+    NSString *key = [NSString stringWithFormat:@"%C", c];
     // Queue: "Letter A" → phonetic → creature
-    [self.queue addObject:[NSString stringWithFormat:@"Letter %@", name]];
-    [self.queue addObject:sound];
-    if (creature.length) [self.queue addObject:creature];
-    [self speakNext];
+    [self enqueueClip:[@"letter-" stringByAppendingString:key]];
+    [self enqueueClip:[@"sound-" stringByAppendingString:key]];
+    NSString *asset = [self assetForCreature:creatureName letterIndex:(NSInteger)(c - 'a')];
+    if (asset) [self enqueueClip:asset];
+    [self playNext];
 }
 
-- (void)speakNext {
-    if (self.queue.count == 0) return;
-    if (self.synth.isSpeaking) return;
-    NSString *text = self.queue.firstObject;
-    [self.queue removeObjectAtIndex:0];
-    AVSpeechUtterance *u = [AVSpeechUtterance speechUtteranceWithString:text];
-    u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.85f;
-    u.pitchMultiplier = 1.15f;
-    // Prefer English voice if available on iOS 9
-    AVSpeechSynthesisVoice *voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"en-US"];
-    if (voice) u.voice = voice;
-    [self.synth speakUtterance:u];
+- (void)playNext {
+    while (self.queue.count > 0) {
+        NSString *path = self.queue.firstObject;
+        [self.queue removeObjectAtIndex:0];
+        AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:path] error:NULL];
+        if (!player) continue;
+        player.delegate = self;
+        self.player = player;
+        [player prepareToPlay];
+        if ([player play]) return;
+        player.delegate = nil;
+        self.player = nil;
+    }
 }
 
 - (void)stop {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(playNext) object:nil];
     [self.queue removeAllObjects];
-    if (self.synth.isSpeaking) [self.synth stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
+    self.player.delegate = nil;
+    [self.player stop];
+    self.player = nil;
 }
 
-- (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didFinishSpeechUtterance:(AVSpeechUtterance *)utterance {
-    [self speakNext];
+- (void)clipFinished:(AVAudioPlayer *)player {
+    if (player != self.player) return;
+    self.player.delegate = nil;
+    self.player = nil;
+    if (self.queue.count > 0) {
+        [self performSelector:@selector(playNext) withObject:nil afterDelay:kClipGap];
+    }
+}
+
+- (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
+    [self clipFinished:player];
+}
+
+- (void)audioPlayerDecodeErrorDidOccur:(AVAudioPlayer *)player error:(NSError *)error {
+    [self clipFinished:player];
 }
 
 @end

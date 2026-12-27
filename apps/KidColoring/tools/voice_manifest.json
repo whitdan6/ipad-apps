@@ -1,0 +1,593 @@
+{
+ "format": "AAC-LC in CAF, mono, 24 kHz",
+ "words_source": {
+  "model": "hexgrad/Kokoro-82M",
+  "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+  "voice": "af_heart",
+  "license": "Apache-2.0",
+  "bitrate": 32000
+ },
+ "sounds_source": {
+  "project": "https://github.com/purplecomputerorg/openlettersounds",
+  "commit": "4f3263be3a961587d175f73b19553e3c07a016e5",
+  "voice": "marin (gpt-audio-1.5)",
+  "license": "CC0-1.0",
+  "bitrate": 40000
+ },
+ "words": {
+  "letter-a": {
+   "text": "Letter A",
+   "phonemes": "lˈɛTəɹ ˈA."
+  },
+  "letter-b": {
+   "text": "Letter B",
+   "phonemes": "lˈɛTəɹ bˈi."
+  },
+  "letter-c": {
+   "text": "Letter C",
+   "phonemes": "lˈɛTəɹ sˈi."
+  },
+  "letter-d": {
+   "text": "Letter D",
+   "phonemes": "lˈɛTəɹ dˈi."
+  },
+  "letter-e": {
+   "text": "Letter E",
+   "phonemes": "lˈɛTəɹ ˈi."
+  },
+  "letter-f": {
+   "text": "Letter F",
+   "phonemes": "lˈɛTəɹ ˈɛf."
+  },
+  "letter-g": {
+   "text": "Letter G",
+   "phonemes": "lˈɛTəɹ ʤˈi."
+  },
+  "letter-h": {
+   "text": "Letter H",
+   "phonemes": "lˈɛTəɹ ˈAʧ."
+  },
+  "letter-i": {
+   "text": "Letter I",
+   "phonemes": "lˈɛTəɹ ˈI."
+  },
+  "letter-j": {
+   "text": "Letter J",
+   "phonemes": "lˈɛTəɹ ʤˈA."
+  },
+  "letter-k": {
+   "text": "Letter K",
+   "phonemes": "lˈɛTəɹ kˈA."
+  },
+  "letter-l": {
+   "text": "Letter L",
+   "phonemes": "lˈɛTəɹ ˈɛl."
+  },
+  "letter-m": {
+   "text": "Letter M",
+   "phonemes": "lˈɛTəɹ ˈɛm."
+  },
+  "letter-n": {
+   "text": "Letter N",
+   "phonemes": "lˈɛTəɹ ˈɛn."
+  },
+  "letter-o": {
+   "text": "Letter O",
+   "phonemes": "lˈɛTəɹ ˈO."
+  },
+  "letter-p": {
+   "text": "Letter P",
+   "phonemes": "lˈɛTəɹ pˈi."
+  },
+  "letter-q": {
+   "text": "Letter Q",
+   "phonemes": "lˈɛTəɹ kjˈu."
+  },
+  "letter-r": {
+   "text": "Letter R",
+   "phonemes": "lˈɛTəɹ ˈɑɹ."
+  },
+  "letter-s": {
+   "text": "Letter S",
+   "phonemes": "lˈɛTəɹ ˈɛs."
+  },
+  "letter-t": {
+   "text": "Letter T",
+   "phonemes": "lˈɛTəɹ tˈi."
+  },
+  "letter-u": {
+   "text": "Letter U",
+   "phonemes": "lˈɛTəɹ jˈu."
+  },
+  "letter-v": {
+   "text": "Letter V",
+   "phonemes": "lˈɛTəɹ vˈi."
+  },
+  "letter-w": {
+   "text": "Letter W",
+   "phonemes": "lˈɛTəɹ dˈʌbəljˌu."
+  },
+  "letter-x": {
+   "text": "Letter X",
+   "phonemes": "lˈɛTəɹ ˈɛks."
+  },
+  "letter-y": {
+   "text": "Letter Y",
+   "phonemes": "lˈɛTəɹ wˈI."
+  },
+  "letter-z": {
+   "text": "Letter Z",
+   "phonemes": "lˈɛTəɹ zˈi."
+  },
+  "dino-a": {
+   "text": "Ankylosaurus",
+   "phonemes": "ˌæŋkələsˈɔɹəs."
+  },
+  "dino-b": {
+   "text": "Brachiosaurus",
+   "phonemes": "bɹˌækiəsˈɔɹəs."
+  },
+  "dino-c": {
+   "text": "Carnotaurus",
+   "phonemes": "kˌɑɹnətˈɔɹəs."
+  },
+  "dino-d": {
+   "text": "Diplodocus",
+   "phonemes": "dɪplˈɑdəkəs."
+  },
+  "dino-e": {
+   "text": "Egg",
+   "phonemes": "ˈɛɡ."
+  },
+  "dino-f": {
+   "text": "Fossil",
+   "phonemes": "fˈɑsᵊl."
+  },
+  "dino-g": {
+   "text": "Gallimimus",
+   "phonemes": "ɡˌælɪmˈIməs."
+  },
+  "dino-h": {
+   "text": "Hadrosaurus",
+   "phonemes": "hˌædɹəsˈɔɹəs."
+  },
+  "dino-i": {
+   "text": "Iguanodon",
+   "phonemes": "ɪɡwˈɑnədˌɑn."
+  },
+  "dino-j": {
+   "text": "Juravenator",
+   "phonemes": "ʤˌʊɹəvənˈATəɹ."
+  },
+  "dino-k": {
+   "text": "Kentrosaurus",
+   "phonemes": "kˌɛntɹəsˈɔɹəs."
+  },
+  "dino-l": {
+   "text": "Lambeosaurus",
+   "phonemes": "lˌæmbiəsˈɔɹəs."
+  },
+  "dino-m": {
+   "text": "Mosasaurus",
+   "phonemes": "mˌOzəsˈɔɹəs."
+  },
+  "dino-n": {
+   "text": "Nodosaurus",
+   "phonemes": "nˌOdəsˈɔɹəs."
+  },
+  "dino-o": {
+   "text": "Oviraptor",
+   "phonemes": "ˌOvɪɹˈæptəɹ."
+  },
+  "dino-p": {
+   "text": "Pteranodon",
+   "phonemes": "təɹˈænədˌɑn."
+  },
+  "dino-q": {
+   "text": "Quetzalcoatlus",
+   "phonemes": "kˌɛtsəlkOˈɑtləs."
+  },
+  "dino-r": {
+   "text": "Raptor",
+   "phonemes": "ɹˈæptəɹ."
+  },
+  "dino-s": {
+   "text": "Stegosaurus",
+   "phonemes": "stˌɛɡəsˈɔɹəs."
+  },
+  "dino-t": {
+   "text": "T-Rex",
+   "phonemes": "tˈi ɹˈɛks."
+  },
+  "dino-u": {
+   "text": "Utahraptor",
+   "phonemes": "jˈutɑɹˌæptəɹ."
+  },
+  "dino-v": {
+   "text": "Vulcanodon",
+   "phonemes": "vʌlkˈænədˌɑn."
+  },
+  "dino-w": {
+   "text": "Wuerhosaurus",
+   "phonemes": "wˌuəɹhˌɑsˈɔɹəs."
+  },
+  "dino-x": {
+   "text": "Xenoceratops",
+   "phonemes": "zˌinOsˈɛɹətˌɑps."
+  },
+  "dino-y": {
+   "text": "Yangchuanosaurus",
+   "phonemes": "jˌæŋʧwˌɑnəsˈɔɹəs."
+  },
+  "dino-z": {
+   "text": "Zuniceratops",
+   "phonemes": "zˌunisˈɛɹətˌɑps."
+  },
+  "fairy-a": {
+   "text": "Aurora Unicorn",
+   "phonemes": "əɹˈɔɹə jˈunɪkˌɔɹn."
+  },
+  "fairy-b": {
+   "text": "Butterfly Fairy",
+   "phonemes": "bˈʌTəɹflˌI fˈɛɹi."
+  },
+  "fairy-c": {
+   "text": "Crystal Unicorn",
+   "phonemes": "kɹˈɪstᵊl jˈunɪkˌɔɹn."
+  },
+  "fairy-d": {
+   "text": "Dream Fairy",
+   "phonemes": "dɹˈim fˈɛɹi."
+  },
+  "fairy-e": {
+   "text": "Elf",
+   "phonemes": "ˈɛlf."
+  },
+  "fairy-f": {
+   "text": "Flower Fairy",
+   "phonemes": "flˈWəɹ fˈɛɹi."
+  },
+  "fairy-g": {
+   "text": "Garden Fairy",
+   "phonemes": "ɡˈɑɹdən fˈɛɹi."
+  },
+  "fairy-h": {
+   "text": "Heart Unicorn",
+   "phonemes": "hˈɑɹt jˈunɪkˌɔɹn."
+  },
+  "fairy-i": {
+   "text": "Ice Unicorn",
+   "phonemes": "ˈIs jˈunɪkˌɔɹn."
+  },
+  "fairy-j": {
+   "text": "Jewel Fairy",
+   "phonemes": "ʤˈuᵊl fˈɛɹi."
+  },
+  "fairy-k": {
+   "text": "Kind Fairy",
+   "phonemes": "kˈInd fˈɛɹi."
+  },
+  "fairy-l": {
+   "text": "Luna Unicorn",
+   "phonemes": "lˈunə jˈunɪkˌɔɹn."
+  },
+  "fairy-m": {
+   "text": "Magic Fairy",
+   "phonemes": "mˈæʤɪk fˈɛɹi."
+  },
+  "fairy-n": {
+   "text": "Night Fairy",
+   "phonemes": "nˈIt fˈɛɹi."
+  },
+  "fairy-o": {
+   "text": "Ocean Unicorn",
+   "phonemes": "ˈOʃən jˈunɪkˌɔɹn."
+  },
+  "fairy-p": {
+   "text": "Pegasus",
+   "phonemes": "pˈɛɡəsəs."
+  },
+  "fairy-q": {
+   "text": "Queen Fairy",
+   "phonemes": "kwˈin fˈɛɹi."
+  },
+  "fairy-r": {
+   "text": "Rainbow Unicorn",
+   "phonemes": "ɹˈAnbˌO jˈunɪkˌɔɹn."
+  },
+  "fairy-s": {
+   "text": "Star Unicorn",
+   "phonemes": "stˈɑɹ jˈunɪkˌɔɹn."
+  },
+  "fairy-t": {
+   "text": "Twinkle Fairy",
+   "phonemes": "twˈɪŋkᵊl fˈɛɹi."
+  },
+  "fairy-u": {
+   "text": "Unicorn",
+   "phonemes": "jˈunɪkˌɔɹn."
+  },
+  "fairy-v": {
+   "text": "Violet Fairy",
+   "phonemes": "vˈIᵊlət fˈɛɹi."
+  },
+  "fairy-w": {
+   "text": "Wish Fairy",
+   "phonemes": "wˈɪʃ fˈɛɹi."
+  },
+  "fairy-x": {
+   "text": "X Fairy",
+   "phonemes": "ˈɛks fˈɛɹi."
+  },
+  "fairy-y": {
+   "text": "Yellow Fairy",
+   "phonemes": "jˈɛlO fˈɛɹi."
+  },
+  "fairy-z": {
+   "text": "Zodiac Unicorn",
+   "phonemes": "zˈOdiˌæk jˈunɪkˌɔɹn."
+  },
+  "equip-a": {
+   "text": "Articulated Hauler",
+   "phonemes": "ɑɹtˈɪkjəlˌATᵻd hˈɔləɹ."
+  },
+  "equip-b": {
+   "text": "Bulldozer",
+   "phonemes": "bˈʊldˌOzəɹ."
+  },
+  "equip-c": {
+   "text": "Crane",
+   "phonemes": "kɹˈAn."
+  },
+  "equip-d": {
+   "text": "Dump Truck",
+   "phonemes": "dˈʌmp tɹˈʌk."
+  },
+  "equip-e": {
+   "text": "Excavator",
+   "phonemes": "ˈɛkskəvˌATəɹ."
+  },
+  "equip-f": {
+   "text": "Forklift",
+   "phonemes": "fˈɔɹklˌɪft."
+  },
+  "equip-g": {
+   "text": "Grader",
+   "phonemes": "ɡɹˈAdəɹ."
+  },
+  "equip-h": {
+   "text": "Hauler",
+   "phonemes": "hˈɔləɹ."
+  },
+  "equip-i": {
+   "text": "Impact Roller",
+   "phonemes": "ˈɪmpˌækt ɹˈOləɹ."
+  },
+  "equip-j": {
+   "text": "Jackhammer",
+   "phonemes": "ʤˈækhˌæməɹ."
+  },
+  "equip-k": {
+   "text": "Knuckleboom",
+   "phonemes": "nˈʌkᵊlbˌum."
+  },
+  "equip-l": {
+   "text": "Loader",
+   "phonemes": "lˈOdəɹ."
+  },
+  "equip-m": {
+   "text": "Mixer Truck",
+   "phonemes": "mˈɪksəɹ tɹˈʌk."
+  },
+  "equip-n": {
+   "text": "Night Lights",
+   "phonemes": "nˈIt lˈIts."
+  },
+  "equip-o": {
+   "text": "Outrigger Crane",
+   "phonemes": "ˈWtɹˌɪɡəɹ kɹˈAn."
+  },
+  "equip-p": {
+   "text": "Paver",
+   "phonemes": "pˈAvəɹ."
+  },
+  "equip-q": {
+   "text": "Quarry Truck",
+   "phonemes": "kwˈɔɹi tɹˈʌk."
+  },
+  "equip-r": {
+   "text": "Roller",
+   "phonemes": "ɹˈOləɹ."
+  },
+  "equip-s": {
+   "text": "Scraper",
+   "phonemes": "skɹˈApəɹ."
+  },
+  "equip-t": {
+   "text": "Tractor",
+   "phonemes": "tɹˈæktəɹ."
+  },
+  "equip-u": {
+   "text": "Utility Truck",
+   "phonemes": "jutˈɪləTi tɹˈʌk."
+  },
+  "equip-v": {
+   "text": "Vibratory Roller",
+   "phonemes": "vˈIbɹətˌɔɹi ɹˈOləɹ."
+  },
+  "equip-w": {
+   "text": "Wheel Loader",
+   "phonemes": "wˈil lˈOdəɹ."
+  },
+  "equip-x": {
+   "text": "Xtra Digger",
+   "phonemes": "ˈɛkstɹə dˈɪɡəɹ."
+  },
+  "equip-y": {
+   "text": "Yard Truck",
+   "phonemes": "jˈɑɹd tɹˈʌk."
+  },
+  "equip-z": {
+   "text": "Zoom Boom",
+   "phonemes": "zˈum bˈum."
+  }
+ },
+ "sounds": {
+  "sound-a": {
+   "ipa": "/æ/",
+   "kind": "vowel",
+   "example": "apple",
+   "file": "sounds/en-us/marin/a.wav"
+  },
+  "sound-b": {
+   "ipa": "/b/",
+   "kind": "stop",
+   "example": "ball",
+   "file": "sounds/en-us/marin/b.wav"
+  },
+  "sound-c": {
+   "ipa": "/k/",
+   "kind": "stop",
+   "example": "cat",
+   "file": "sounds/en-us/marin/c.wav"
+  },
+  "sound-d": {
+   "ipa": "/d/",
+   "kind": "stop",
+   "example": "dog",
+   "file": "sounds/en-us/marin/d.wav"
+  },
+  "sound-e": {
+   "ipa": "/ɛ/",
+   "kind": "vowel",
+   "example": "egg",
+   "file": "sounds/en-us/marin/e.wav"
+  },
+  "sound-f": {
+   "ipa": "/f/",
+   "kind": "hold",
+   "example": "fish",
+   "file": "sounds/en-us/marin/f.wav"
+  },
+  "sound-g": {
+   "ipa": "/ɡ/",
+   "kind": "stop",
+   "example": "goat",
+   "file": "sounds/en-us/marin/g.wav"
+  },
+  "sound-h": {
+   "ipa": "/h/",
+   "kind": "stop",
+   "example": "hat",
+   "file": "sounds/en-us/marin/h.wav"
+  },
+  "sound-i": {
+   "ipa": "/ɪ/",
+   "kind": "vowel",
+   "example": "itch",
+   "file": "sounds/en-us/marin/i.wav"
+  },
+  "sound-j": {
+   "ipa": "/dʒ/",
+   "kind": "stop",
+   "example": "jam",
+   "file": "sounds/en-us/marin/j.wav"
+  },
+  "sound-k": {
+   "ipa": "/k/",
+   "kind": "stop",
+   "example": "kite",
+   "file": "sounds/en-us/marin/k.wav"
+  },
+  "sound-l": {
+   "ipa": "/l/",
+   "kind": "hold",
+   "example": "lip",
+   "file": "sounds/en-us/marin/l.wav"
+  },
+  "sound-m": {
+   "ipa": "/m/",
+   "kind": "hold",
+   "example": "moon",
+   "file": "sounds/en-us/marin/m.wav"
+  },
+  "sound-n": {
+   "ipa": "/n/",
+   "kind": "hold",
+   "example": "nest",
+   "file": "sounds/en-us/marin/n.wav"
+  },
+  "sound-o": {
+   "ipa": "/ɑ/",
+   "kind": "vowel",
+   "example": "octopus",
+   "file": "sounds/en-us/marin/o.wav"
+  },
+  "sound-p": {
+   "ipa": "/p/",
+   "kind": "stop",
+   "example": "pig",
+   "file": "sounds/en-us/marin/p.wav"
+  },
+  "sound-q": {
+   "ipa": "/kw/",
+   "kind": "glide",
+   "example": "queen",
+   "file": "sounds/en-us/marin/q.wav"
+  },
+  "sound-r": {
+   "ipa": "/ɹ/",
+   "kind": "hold",
+   "example": "red",
+   "file": "sounds/en-us/marin/r.wav"
+  },
+  "sound-s": {
+   "ipa": "/s/",
+   "kind": "hold",
+   "example": "sun",
+   "file": "sounds/en-us/marin/s.wav"
+  },
+  "sound-t": {
+   "ipa": "/t/",
+   "kind": "stop",
+   "example": "top",
+   "file": "sounds/en-us/marin/t.wav"
+  },
+  "sound-u": {
+   "ipa": "/ʌ/",
+   "kind": "vowel",
+   "example": "up",
+   "file": "sounds/en-us/marin/u.wav"
+  },
+  "sound-v": {
+   "ipa": "/v/",
+   "kind": "hold",
+   "example": "van",
+   "file": "sounds/en-us/marin/v.wav"
+  },
+  "sound-w": {
+   "ipa": "/w/",
+   "kind": "glide",
+   "example": "web",
+   "file": "sounds/en-us/marin/w.wav"
+  },
+  "sound-x": {
+   "ipa": "/ks/",
+   "kind": "glide",
+   "example": "fox",
+   "file": "sounds/en-us/marin/x.wav"
+  },
+  "sound-y": {
+   "ipa": "/j/",
+   "kind": "glide",
+   "example": "yes",
+   "file": "sounds/en-us/marin/y.wav"
+  },
+  "sound-z": {
+   "ipa": "/z/",
+   "kind": "hold",
+   "example": "zoo",
+   "file": "sounds/en-us/marin/z.wav"
+  }
+ }
+}

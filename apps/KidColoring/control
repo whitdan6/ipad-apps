@@ -1,9 +1,9 @@
 Package: com.whiting.kidcoloring
 Name: Kids Studio (Coloring)
 Depends: firmware (>= 9.0)
-Version: 1.2.15
+Version: 1.2.18
 Architecture: iphoneos-arm
-Description: Kids Studio 1.2.15 — letter cycle after coloring, shared daily timer, parent bar.
+Description: Kids Studio 1.2.18 — recorded voice audio, letter cycle after coloring, shared daily timer, parent bar.
 Maintainer: Dan Whiting <dan@local>
 Author: Dan Whiting
 Section: Games

@@ -2,7 +2,7 @@
 
 @interface KCSpeechHelper : NSObject
 + (instancetype)shared;
-/** Speak letter name, then phonetic letter sound, then creature name. iOS 9 AVSpeech. */
+/** Play recorded clips: letter name, then phonetic letter sound, then creature name. */
 - (void)speakLetter:(NSString *)letter creatureName:(NSString *)creatureName;
 - (void)stop;
 @end

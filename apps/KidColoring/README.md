@@ -1,4 +1,4 @@
-# Kids Studio / Coloring (`com.whiting.kidcoloring`) **1.2.15**
+# Kids Studio / Coloring (`com.whiting.kidcoloring`) **1.2.18**
 
 Native Objective-C **UIKit** for iOS 9.3.5 (armv7). **No UIWebView.**
 
@@ -9,7 +9,7 @@ Native Objective-C **UIKit** for iOS 9.3.5 (armv7). **No UIWebView.**
 
 ```zsh
 python3 tools/gen_az_pages.py   # regenerate line-art pages
-./build_deb.sh                  # → com.whiting.kidcoloring_1.2.15_iphoneos-arm.deb
+./build_deb.sh                  # → com.whiting.kidcoloring_1.2.18_iphoneos-arm.deb
 ```
 
 ## Features
@@ -17,7 +17,7 @@ python3 tools/gen_az_pages.py   # regenerate line-art pages
 - Trace: CAPITAL + lowercase, numbered green start dots, stroke order
 - After each letter → auto-open that letter’s unique coloring sheet
 - Sheets re-lock after 1 hour without re-tracing that letter
-- AVSpeech: letter name + sound + creature name
+- Recorded voice clips: letter name + sound + creature name (`voice/*.caf`, installed to `/var/mobile/Library/KidColoring/voice`; sources in `tools/voice_manifest.json`)
 - Mazes: progressively harder/larger; walls hard-block
 - Color: flood-fill + brush
 - Shared daily timer and parent bar, with a free number box for the shared day and a free number box for this app’s own cap
