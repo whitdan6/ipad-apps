@@ -87,8 +87,8 @@ Read this file first before compiling, packaging, or deploying any app for prima
 
 ### LegacyPlex (`com.dwhiting.legacyplex`)
 - **Path:** `apps/LegacyPlex/source/` (canonical source in this repo under `apps/LegacyPlex/source/`)
-- **Current Build:** `0.0.1-41` (`com.dwhiting.legacyplex_0.0.1-41_iphoneos-arm.deb`) built via `./build_deb.sh` (`iPhoneOS14.5.sdk`, `-mno-thumb`, `ustar` `.deb`).
-- **Completed Work:** Shuffled playlist playback (`0.0.1-40+debug`) and live detail-screen download button progress (`Downloading 0%` → `Downloading 42%` → `Downloaded` + disabled, `Retry Download` on failure, 5% throttled manifest writes).
+- **Current Build:** `0.0.1-42` (`com.dwhiting.legacyplex_0.0.1-42_iphoneos-arm.deb`) built via `./build_deb.sh` (`iPhoneOS14.5.sdk`, `-mno-thumb`, `ustar` `.deb`).
+- **Completed Work:** Editable Plex server address via the **Server** button on the home screen (`0.0.1-42`, saved in `NSUserDefaults`). Shuffled playlist playback (`0.0.1-40+debug`) and live detail-screen download button progress (`Downloading 0%` → `Downloading 42%` → `Downloaded` + disabled, `Retry Download` on failure, 5% throttled manifest writes).
 - **Remaining Roadmap:** Deeper offline hierarchy (`Show -> Season -> Episodes`, `Artist -> Album -> Songs`), server-transcoded H.264/AAC downloads, and Plex account HTTPS/Relay server discovery.
 
 ### Games (`com.browens.games`)

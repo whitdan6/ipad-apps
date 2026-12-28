@@ -1,9 +1,9 @@
 #import "LPDetailsViewController.h"
+#import "LPServerSettings.h"
 #import "LPPlayerViewController.h"
 #import "LPMediaViewController.h"
 #import "LPDownloadManager.h"
 
-static NSString * const LPDetailsServer = @"192.168.1.10:32400";
 
 @interface LPDetailsViewController ()
 @property (nonatomic, copy) NSString *mediaPath;
@@ -85,7 +85,7 @@ static NSString * const LPDetailsServer = @"192.168.1.10:32400";
 
 - (NSURL *)urlFor:(NSString *)path {
     NSString *separator = [path rangeOfString:@"?"].location == NSNotFound ? @"?" : @"&";
-    return [NSURL URLWithString:[NSString stringWithFormat:@"http://%@%@%@X-Plex-Token=%@", LPDetailsServer, path, separator, [self safe:self.plexToken] ?: @""]];
+    return [NSURL URLWithString:[NSString stringWithFormat:@"http://%@%@%@X-Plex-Token=%@", [LPServerSettings address], path, separator, [self safe:self.plexToken] ?: @""]];
 }
 
 - (void)loadDetails {
@@ -138,7 +138,7 @@ static NSString * const LPDetailsServer = @"192.168.1.10:32400";
 
 - (void)loadPosterAtPath:(NSString *)artPath {
     if (![artPath isKindOfClass:[NSString class]] || artPath.length == 0) return;
-    NSString *urlText = [NSString stringWithFormat:@"http://%@/photo/:/transcode?width=900&height=600&minSize=1&upscale=1&url=%@&X-Plex-Token=%@", LPDetailsServer, [self safe:artPath] ?: @"", [self safe:self.plexToken] ?: @""];
+    NSString *urlText = [NSString stringWithFormat:@"http://%@/photo/:/transcode?width=900&height=600&minSize=1&upscale=1&url=%@&X-Plex-Token=%@", [LPServerSettings address], [self safe:artPath] ?: @"", [self safe:self.plexToken] ?: @""];
     [NSURLConnection sendAsynchronousRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:urlText]] queue:[NSOperationQueue mainQueue] completionHandler:^(NSURLResponse *response, NSData *data, NSError *error) { UIImage *image = !error && data.length ? [UIImage imageWithData:data] : nil; if (image) self.posterView.image = image; }];
 }
 

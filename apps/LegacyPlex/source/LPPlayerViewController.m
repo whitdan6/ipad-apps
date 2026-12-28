@@ -1,8 +1,8 @@
 #import "LPPlayerViewController.h"
+#import "LPServerSettings.h"
 #import "LPDownloadManager.h"
 #import <AVFoundation/AVFoundation.h>
 
-static NSString * const LPPlaybackServer = @"192.168.1.10:32400";
 static void *LPPlayerStatusContext = &LPPlayerStatusContext;
 
 @interface LPPlayerViewController ()
@@ -111,7 +111,7 @@ static void *LPPlayerStatusContext = &LPPlayerStatusContext;
     NSString *urlString =
         [NSString stringWithFormat:
          @"http://%@%@%@X-Plex-Token=%@",
-         LPPlaybackServer,
+         [LPServerSettings address],
          self.mediaPath,
          separator,
          safeToken ?: @""];
@@ -213,7 +213,7 @@ static void *LPPlayerStatusContext = &LPPlayerStatusContext;
     NSString *safeToken = [self safeQueryValue:self.plexToken];
     NSString *urlString = [NSString stringWithFormat:
                            @"http://%@/photo/:/transcode?width=768&height=768&minSize=1&upscale=1&url=%@&X-Plex-Token=%@",
-                           LPPlaybackServer, safePath ?: @"", safeToken ?: @""];
+                           [LPServerSettings address], safePath ?: @"", safeToken ?: @""];
     NSURL *url = [NSURL URLWithString:urlString];
     if (url == nil) return;
 
@@ -275,7 +275,7 @@ static void *LPPlayerStatusContext = &LPPlayerStatusContext;
          @"&X-Plex-Client-Identifier=LegacyPlex-iOS9"
          @"&X-Plex-Client-Capabilities=%@"
          @"&X-Plex-Client-Profile-Extra=%@",
-         LPPlaybackServer,
+         [LPServerSettings address],
          safePath ?: @"",
          safeSession ?: @"",
          safeToken ?: @"",
@@ -313,7 +313,7 @@ static void *LPPlayerStatusContext = &LPPlayerStatusContext;
          @"&X-Plex-Device=iPad"
          @"&X-Plex-Device-Name=LegacyPlex"
          @"&X-Plex-Client-Identifier=LegacyPlex-iOS9",
-         LPPlaybackServer,
+         [LPServerSettings address],
          safePath ?: @"",
          safeSession ?: @"",
          safeToken ?: @""];

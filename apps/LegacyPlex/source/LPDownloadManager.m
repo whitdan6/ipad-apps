@@ -1,6 +1,6 @@
 #import "LPDownloadManager.h"
+#import "LPServerSettings.h"
 
-static NSString * const LPDownloadServer = @"192.168.1.10:32400";
 NSString * const LPDownloadManagerDidChangeNotification = @"LPDownloadManagerDidChangeNotification";
 
 @interface LPDownloadManager () <NSURLSessionDownloadDelegate>
@@ -53,7 +53,7 @@ NSString * const LPDownloadManagerDidChangeNotification = @"LPDownloadManagerDid
     if ([type isEqualToString:@"track"] && !([codec isEqualToString:@"mp3"] || [codec isEqualToString:@"aac"] || [codec isEqualToString:@"alac"] || [extension isEqualToString:@"mp3"] || [extension isEqualToString:@"m4a"] || [extension isEqualToString:@"aac"])) { if (completion) completion(@"This audio format needs Plex server conversion; it cannot be saved directly yet."); return; }
     if (!extension.length || extension.length > 5) extension = [type isEqualToString:@"track"] ? @"mp3" : @"mp4";
     NSString *separator = [partKey rangeOfString:@"?"].location == NSNotFound ? @"?" : @"&";
-    NSString *urlText = [NSString stringWithFormat:@"http://%@%@%@X-Plex-Token=%@", LPDownloadServer, partKey, separator, [self encoded:token] ?: @""];
+    NSString *urlText = [NSString stringWithFormat:@"http://%@%@%@X-Plex-Token=%@", [LPServerSettings address], partKey, separator, [self encoded:token] ?: @""];
     NSMutableDictionary *record = [@{ @"mediaPath": mediaPath, @"title": metadata[@"title"] ?: @"Plex item", @"type": type ?: @"video", @"library": metadata[@"librarySectionTitle"] ?: @"Downloads", @"show": metadata[@"grandparentTitle"] ?: @"", @"season": metadata[@"parentTitle"] ?: @"", @"artist": metadata[@"grandparentTitle"] ?: @"", @"album": metadata[@"parentTitle"] ?: @"", @"filename": [NSString stringWithFormat:@"%@.%@", [[NSUUID UUID] UUIDString], extension], @"state": @"downloading", @"progress": @(0.0) } mutableCopy];
     [self.records addObject:record];
     [self save];

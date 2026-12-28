@@ -1,4 +1,6 @@
 #import "LPRootViewController.h"
+#import "LPServerSettings.h"
+#import "LPServerSettingsViewController.h"
 #import "LPMediaViewController.h"
 #import "LPSearchViewController.h"
 #import "LPDownloadsViewController.h"
@@ -8,7 +10,6 @@
 #import <UIKit/UIKit.h>
 #import <Security/Security.h>
 
-static NSString * const LPServerAddress = @"192.168.1.10:32400";
 static NSString * const LPLibraryCacheKey = @"LegacyPlexLibrariesCacheV1";
 
 static NSString *LPText(id value) {
@@ -78,6 +79,7 @@ static NSString *LPText(id value) {
 
     self.posterView.image = nil;
     self.iconLabel.text = @"";
+    self.iconLabel.hidden = NO;
     self.titleLabel.text = @"";
     self.typeLabel.text = @"";
     self.representedImagePath = nil;
@@ -107,6 +109,7 @@ static NSString *LPText(id value) {
 @property (nonatomic, strong) NSCache *imageCache;
 @property (nonatomic, strong) NSOperationQueue *posterQueue;
 @property (nonatomic, assign) BOOL showingOfflineDownloads;
+@property (nonatomic, assign) NSUInteger refreshGeneration;
 
 @end
 
@@ -139,7 +142,12 @@ static NSString *LPText(id value) {
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch
                                                        target:self
                                                        action:@selector(openSearch)];
-    self.navigationItem.leftBarButtonItem = searchButton;
+    UIBarButtonItem *serverButton =
+        [[UIBarButtonItem alloc] initWithTitle:@"Server"
+                                         style:UIBarButtonItemStylePlain
+                                        target:self
+                                        action:@selector(openServerSettings)];
+    self.navigationItem.leftBarButtonItems = @[searchButton, serverButton];
 
     self.statusLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     self.statusLabel.backgroundColor = [UIColor colorWithWhite:0.10 alpha:1.0];
@@ -184,6 +192,27 @@ static NSString *LPText(id value) {
     if (buttonIndex == 0) [self.navigationController pushViewController:[[LPDownloadsViewController alloc] initWithStyle:UITableViewStylePlain] animated:YES];
 }
 
+- (void)openServerSettings {
+    NSString *previousAddress = [LPServerSettings address];
+    LPServerSettingsViewController *settings = [[LPServerSettingsViewController alloc] init];
+    __weak typeof(self) weakSelf = self;
+    settings.onSave = ^(NSString *address) {
+        LPRootViewController *strongSelf = weakSelf;
+        if (strongSelf == nil) return;
+        if (![address isEqualToString:previousAddress]) {
+            NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+            [defaults removeObjectForKey:LPLibraryCacheKey];
+            [defaults synchronize];
+            [strongSelf.imageCache removeAllObjects];
+            strongSelf.showingOfflineDownloads = NO;
+            strongSelf.libraries = @[];
+            [strongSelf.libraryCollectionView reloadData];
+        }
+        [strongSelf refreshLibraries];
+    };
+    [self.navigationController pushViewController:settings animated:YES];
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
 
@@ -191,10 +220,10 @@ static NSString *LPText(id value) {
     CGFloat width = self.view.bounds.size.width;
     CGFloat height = self.view.bounds.size.height;
 
-    self.statusLabel.frame = CGRectMake(0, top, width, 38.0);
+    self.statusLabel.frame = CGRectMake(0, top, width, 44.0);
 
     self.libraryCollectionView.frame =
-        CGRectMake(0, top + 38.0, width, height - top - 38.0);
+        CGRectMake(0, top + 44.0, width, height - top - 44.0);
 }
 
 - (NSString *)savedToken {
@@ -265,7 +294,7 @@ static NSString *LPText(id value) {
 
     NSString *urlString =
         [NSString stringWithFormat:@"http://%@%@%@X-Plex-Token=%@",
-         LPServerAddress,
+         [LPServerSettings address],
          endpoint,
          separator,
          safeToken ?: @""];
@@ -274,6 +303,7 @@ static NSString *LPText(id value) {
 }
 
 - (void)refreshLibraries {
+    NSUInteger generation = ++self.refreshGeneration;
     NSString *token = [self savedToken];
 
     if (token.length == 0) {
@@ -307,6 +337,8 @@ static NSString *LPText(id value) {
      queue:[NSOperationQueue mainQueue]
      completionHandler:
      ^(NSURLResponse *response, NSData *data, NSError *error) {
+        if (generation != self.refreshGeneration) return;
+
         NSHTTPURLResponse *httpResponse =
             [response isKindOfClass:[NSHTTPURLResponse class]]
             ? (NSHTTPURLResponse *)response
@@ -417,7 +449,9 @@ static NSString *LPText(id value) {
     self.showingOfflineDownloads = YES;
     self.libraries = offlineItems;
     [self.libraryCollectionView reloadData];
-    self.statusLabel.text = @"Offline — downloaded media only";
+    self.statusLabel.text =
+        [NSString stringWithFormat:@"Offline — downloaded media only\nCould not reach %@. Tap Server to change it.",
+         [LPServerSettings address]];
 }
 
 - (void)openSearch {
@@ -543,6 +577,7 @@ static NSString *LPText(id value) {
                      timeoutInterval:30.0];
 
     __weak typeof(self) weakSelf = self;
+    NSString *posterServer = [LPServerSettings address];
 
     [NSURLConnection
      sendAsynchronousRequest:request
@@ -562,7 +597,7 @@ static NSString *LPText(id value) {
         dispatch_async(dispatch_get_main_queue(), ^{
             LPRootViewController *strongSelf = weakSelf;
 
-            if (strongSelf == nil) {
+            if (strongSelf == nil || ![posterServer isEqualToString:[LPServerSettings address]]) {
                 return;
             }
 

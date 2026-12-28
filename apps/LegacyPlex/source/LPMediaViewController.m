@@ -1,8 +1,8 @@
 #import "LPMediaViewController.h"
+#import "LPServerSettings.h"
 #import "LPPlayerViewController.h"
 #import "LPDetailsViewController.h"
 
-static NSString * const LPServerAddress = @"192.168.1.10:32400";
 static NSInteger const LPPageSize = 60;
 
 static NSString *LPStringValue(id value) {
@@ -204,7 +204,7 @@ static NSString *LPStringValue(id value) {
 
     NSString *urlString =
         [NSString stringWithFormat:@"http://%@%@%@X-Plex-Token=%@",
-         LPServerAddress, endpoint, separator, safeToken ?: @""];
+         [LPServerSettings address], endpoint, separator, safeToken ?: @""];
 
     return [NSURL URLWithString:urlString];
 }

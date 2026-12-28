@@ -12,7 +12,7 @@ include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = LegacyPlex
 
-LegacyPlex_FILES = main.m LPAppDelegate.m LPRootViewController.m LPMediaViewController.m LPPlayerViewController.m LPSearchViewController.m LPDetailsViewController.m LPDownloadManager.m LPDownloadsViewController.m LPOfflineViewController.m
+LegacyPlex_FILES = main.m LPAppDelegate.m LPRootViewController.m LPMediaViewController.m LPPlayerViewController.m LPSearchViewController.m LPDetailsViewController.m LPDownloadManager.m LPDownloadsViewController.m LPOfflineViewController.m LPServerSettings.m LPServerSettingsViewController.m
 LegacyPlex_FRAMEWORKS = UIKit CoreGraphics Security AVFoundation AVKit
 LegacyPlex_CFLAGS = -fobjc-arc -marm
 

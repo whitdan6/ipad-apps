@@ -1,8 +1,8 @@
 #import "LPSearchViewController.h"
+#import "LPServerSettings.h"
 #import "LPMediaViewController.h"
 #import "LPPlayerViewController.h"
 
-static NSString * const LPSearchServer = @"192.168.1.10:32400";
 
 static NSString *LPSearchText(id value) {
     return [value isKindOfClass:[NSString class]] ? value : nil;
@@ -106,7 +106,7 @@ static NSString *LPSearchText(id value) {
     }
     NSString *safeQuery = [text stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
     NSString *safeToken = [self.plexToken stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-    NSString *urlString = [NSString stringWithFormat:@"http://%@/hubs/search?query=%@&X-Plex-Token=%@", LPSearchServer, safeQuery ?: @"", safeToken ?: @""];
+    NSString *urlString = [NSString stringWithFormat:@"http://%@/hubs/search?query=%@&X-Plex-Token=%@", [LPServerSettings address], safeQuery ?: @"", safeToken ?: @""];
     NSURL *url = [NSURL URLWithString:urlString];
     if (url == nil) return;
     self.statusLabel.text = @"Searching Plex…";

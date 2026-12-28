@@ -36,7 +36,7 @@ fi
 cp "$ROOT/Resources/"* "$APP/"
 printf 'APPL????' > "$APP/PkgInfo"
 
-sed 's/^Version:.*/Version: 0.0.1-41/' "$ROOT/control" > "$PKG/DEBIAN/control"
+sed 's/^Version:.*/Version: 0.0.1-42/' "$ROOT/control" > "$PKG/DEBIAN/control"
 cat << 'POST' > "$PKG/DEBIAN/postinst"
 #!/bin/sh
 uicache -p /Applications/LegacyPlex.app 2>/dev/null || uicache 2>/dev/null || true
@@ -75,7 +75,7 @@ make_tgz(os.path.join(pkg, "DEBIAN"), os.path.join(work, "control.tar.gz"), ".")
 make_tgz(os.path.join(pkg, "Applications"), os.path.join(work, "data.tar.gz"), "./Applications")
 PYTAR
 
-DEB_OUT="$ROOT/packages/com.dwhiting.legacyplex_0.0.1-41_iphoneos-arm.deb"
+DEB_OUT="$ROOT/packages/com.dwhiting.legacyplex_0.0.1-42_iphoneos-arm.deb"
 python3 - "$DEB_WORK" "$DEB_OUT" << 'PYDEB'
 import os, sys, time
 work, out = sys.argv[1], sys.argv[2]
