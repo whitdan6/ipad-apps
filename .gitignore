@@ -28,6 +28,7 @@
 
 # Python / Node
 **/.venv/
+**/.venv-kokoro/
 **/venv/
 **/__pycache__/
 **/node_modules/

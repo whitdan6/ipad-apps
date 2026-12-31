@@ -1,0 +1,2085 @@
+{
+  "title": "Word Pictures",
+  "lessons": [
+    {
+      "id": "un",
+      "kind": "prefix",
+      "part": "un-",
+      "meaning": "not",
+      "story": "Una the kitten pulled a long UN banner over her sunny face. The banner hid the smile, so Una was not smiling. When you see un- at the start, think not.",
+      "speak": "un",
+      "examples": [
+        {
+          "word": "unhappy",
+          "gloss": "not happy",
+          "voice": "word-unhappy",
+          "hear": "hear-unhappy"
+        },
+        {
+          "word": "unlock",
+          "gloss": "to open, not locked",
+          "voice": "word-unlock",
+          "hear": "hear-unlock"
+        },
+        {
+          "word": "unfair",
+          "gloss": "not fair",
+          "voice": "word-unfair",
+          "hear": "hear-unfair"
+        }
+      ],
+      "scene": "banner",
+      "art": "art-un.png",
+      "voice": "lesson-un",
+      "say": "say-un"
+    },
+    {
+      "id": "re",
+      "kind": "prefix",
+      "part": "re-",
+      "meaning": "again",
+      "story": "Remy the robin dropped a letter and flew back to pick it up. He did the job again. The prefix re- means again.",
+      "speak": "re",
+      "examples": [
+        {
+          "word": "redo",
+          "gloss": "do again",
+          "voice": "word-redo",
+          "hear": "hear-redo"
+        },
+        {
+          "word": "replay",
+          "gloss": "play again",
+          "voice": "word-replay",
+          "hear": "hear-replay"
+        },
+        {
+          "word": "return",
+          "gloss": "come again",
+          "voice": "word-return",
+          "hear": "hear-return"
+        }
+      ],
+      "scene": "again",
+      "art": "art-re.png",
+      "voice": "lesson-re",
+      "say": "say-re"
+    },
+    {
+      "id": "pre",
+      "kind": "prefix",
+      "part": "pre-",
+      "meaning": "before",
+      "story": "Pia packed her lunch the night before school. She did it early, ahead of the morning bell. Pre- means before.",
+      "speak": "pre",
+      "examples": [
+        {
+          "word": "preview",
+          "gloss": "see before",
+          "voice": "word-preview",
+          "hear": "hear-preview"
+        },
+        {
+          "word": "preheat",
+          "gloss": "heat before",
+          "voice": "word-preheat",
+          "hear": "hear-preheat"
+        },
+        {
+          "word": "preschool",
+          "gloss": "school before kindergarten",
+          "voice": "word-preschool",
+          "hear": "hear-preschool"
+        }
+      ],
+      "scene": "before",
+      "art": "art-pre.png",
+      "voice": "lesson-pre",
+      "say": "say-pre"
+    },
+    {
+      "id": "dis",
+      "kind": "prefix",
+      "part": "dis-",
+      "meaning": "not, or the opposite",
+      "story": "The magician clapped, and the rabbit seemed to vanish. Dis- flipped the trick the other way. Dis- often means not, or the opposite.",
+      "speak": "dis",
+      "examples": [
+        {
+          "word": "disagree",
+          "gloss": "not agree",
+          "voice": "word-disagree",
+          "hear": "hear-disagree"
+        },
+        {
+          "word": "disappear",
+          "gloss": "go out of sight",
+          "voice": "word-disappear",
+          "hear": "hear-disappear"
+        },
+        {
+          "word": "dislike",
+          "gloss": "not like",
+          "voice": "word-dislike",
+          "hear": "hear-dislike"
+        }
+      ],
+      "scene": "vanish",
+      "art": "art-dis.png",
+      "voice": "lesson-dis",
+      "say": "say-dis"
+    },
+    {
+      "id": "mis",
+      "kind": "prefix",
+      "part": "mis-",
+      "meaning": "wrongly",
+      "story": "Milo labeled the jam jar as pickles and put the shoes in the fridge. Everything landed in the wrong place. Mis- means wrongly.",
+      "speak": "mis",
+      "examples": [
+        {
+          "word": "mistake",
+          "gloss": "a wrong choice",
+          "voice": "word-mistake",
+          "hear": "hear-mistake"
+        },
+        {
+          "word": "misplace",
+          "gloss": "put in the wrong spot",
+          "voice": "word-misplace",
+          "hear": "hear-misplace"
+        },
+        {
+          "word": "misspell",
+          "gloss": "spell wrongly",
+          "voice": "word-misspell",
+          "hear": "hear-misspell"
+        }
+      ],
+      "scene": "wrong",
+      "art": "art-mis.png",
+      "voice": "lesson-mis",
+      "say": "say-mis"
+    },
+    {
+      "id": "over",
+      "kind": "prefix",
+      "part": "over-",
+      "meaning": "too much",
+      "story": "Ollie poured syrup until the pancakes disappeared under a shiny lake. That was too much syrup. Over- means too much.",
+      "speak": "over",
+      "examples": [
+        {
+          "word": "overcook",
+          "gloss": "cook too long",
+          "voice": "word-overcook",
+          "hear": "hear-overcook"
+        },
+        {
+          "word": "overflow",
+          "gloss": "spill over the top",
+          "voice": "word-overflow",
+          "hear": "hear-overflow"
+        },
+        {
+          "word": "overheat",
+          "gloss": "get too hot",
+          "voice": "word-overheat",
+          "hear": "hear-overheat"
+        }
+      ],
+      "scene": "overflow",
+      "art": "art-over.png",
+      "voice": "lesson-over",
+      "say": "say-over"
+    },
+    {
+      "id": "under",
+      "kind": "prefix",
+      "part": "under-",
+      "meaning": "too little, or below",
+      "story": "Uma found a turtle hiding under a leaf, and her soup had too little salt. Under can mean below, or too little.",
+      "speak": "under",
+      "examples": [
+        {
+          "word": "underwater",
+          "gloss": "below the water",
+          "voice": "word-underwater",
+          "hear": "hear-underwater"
+        },
+        {
+          "word": "undercook",
+          "gloss": "cook too little",
+          "voice": "word-undercook",
+          "hear": "hear-undercook"
+        },
+        {
+          "word": "underground",
+          "gloss": "below the ground",
+          "voice": "word-underground",
+          "hear": "hear-underground"
+        }
+      ],
+      "scene": "under",
+      "art": "art-under.png",
+      "voice": "lesson-under",
+      "say": "say-under"
+    },
+    {
+      "id": "non",
+      "kind": "prefix",
+      "part": "non-",
+      "meaning": "not",
+      "story": "The zoo sign showed a penguin beside a bright NON stamp. The stamp meant the path was not open. Non- means not.",
+      "speak": "non",
+      "examples": [
+        {
+          "word": "nonstop",
+          "gloss": "not stopping",
+          "voice": "word-nonstop",
+          "hear": "hear-nonstop"
+        },
+        {
+          "word": "nonfiction",
+          "gloss": "true writing, not made up",
+          "voice": "word-nonfiction",
+          "hear": "hear-nonfiction"
+        },
+        {
+          "word": "nonsense",
+          "gloss": "words that do not make sense",
+          "voice": "word-nonsense",
+          "hear": "hear-nonsense"
+        }
+      ],
+      "scene": "stamp",
+      "art": "art-non.png",
+      "voice": "lesson-non",
+      "say": "say-non"
+    },
+    {
+      "id": "in",
+      "kind": "prefix",
+      "part": "in-",
+      "meaning": "not",
+      "story": "Ivy tried to push a square peg into a round hole. The shapes did not match, so the fit was not correct. In- can mean not.",
+      "speak": "in",
+      "examples": [
+        {
+          "word": "incorrect",
+          "gloss": "not correct",
+          "voice": "word-incorrect",
+          "hear": "hear-incorrect"
+        },
+        {
+          "word": "invisible",
+          "gloss": "not able to be seen",
+          "voice": "word-invisible",
+          "hear": "hear-invisible"
+        },
+        {
+          "word": "incomplete",
+          "gloss": "not finished",
+          "voice": "word-incomplete",
+          "hear": "hear-incomplete"
+        }
+      ],
+      "scene": "mismatch",
+      "art": "art-in.png",
+      "voice": "lesson-in",
+      "say": "say-in"
+    },
+    {
+      "id": "anti",
+      "kind": "prefix",
+      "part": "anti-",
+      "meaning": "against",
+      "story": "Ants marched toward the picnic, and Ana set a little fence that stood against them. Anti- means against.",
+      "speak": "anti",
+      "examples": [
+        {
+          "word": "antibug",
+          "gloss": "against bugs",
+          "voice": "word-antibug",
+          "hear": "hear-antibug"
+        },
+        {
+          "word": "antifreeze",
+          "gloss": "against freezing",
+          "voice": "word-antifreeze",
+          "hear": "hear-antifreeze"
+        },
+        {
+          "word": "antidote",
+          "gloss": "a remedy against a poison",
+          "voice": "word-antidote",
+          "hear": "hear-antidote"
+        }
+      ],
+      "scene": "fence",
+      "art": "art-anti.png",
+      "voice": "lesson-anti",
+      "say": "say-anti"
+    },
+    {
+      "id": "sub",
+      "kind": "prefix",
+      "part": "sub-",
+      "meaning": "under",
+      "story": "A yellow submarine slid under the waves where the gulls could not see it. Sub- means under.",
+      "speak": "sub",
+      "examples": [
+        {
+          "word": "subway",
+          "gloss": "a train under the city",
+          "voice": "word-subway",
+          "hear": "hear-subway"
+        },
+        {
+          "word": "submarine",
+          "gloss": "a boat that goes under water",
+          "voice": "word-submarine",
+          "hear": "hear-submarine"
+        },
+        {
+          "word": "subtract",
+          "gloss": "take away from under a total",
+          "voice": "word-subtract",
+          "hear": "hear-subtract"
+        }
+      ],
+      "scene": "submarine",
+      "art": "art-sub.png",
+      "voice": "lesson-sub",
+      "say": "say-sub"
+    },
+    {
+      "id": "super",
+      "kind": "prefix",
+      "part": "super-",
+      "meaning": "above, or extra",
+      "story": "Super Sam stood on the highest step and held a gold star above the crowd. Super- means above, or more than usual.",
+      "speak": "super",
+      "examples": [
+        {
+          "word": "superhero",
+          "gloss": "a hero with extra power",
+          "voice": "word-superhero",
+          "hear": "hear-superhero"
+        },
+        {
+          "word": "supermarket",
+          "gloss": "a very big market",
+          "voice": "word-supermarket",
+          "hear": "hear-supermarket"
+        },
+        {
+          "word": "superstar",
+          "gloss": "an extra famous star",
+          "voice": "word-superstar",
+          "hear": "hear-superstar"
+        }
+      ],
+      "scene": "starstep",
+      "art": "art-super.png",
+      "voice": "lesson-super",
+      "say": "say-super"
+    },
+    {
+      "id": "inter",
+      "kind": "prefix",
+      "part": "inter-",
+      "meaning": "between",
+      "story": "Two islands were joined by a rope bridge that hung between them. Inter- means between.",
+      "speak": "inter",
+      "examples": [
+        {
+          "word": "interrupt",
+          "gloss": "break in between",
+          "voice": "word-interrupt",
+          "hear": "hear-interrupt"
+        },
+        {
+          "word": "international",
+          "gloss": "between nations",
+          "voice": "word-international",
+          "hear": "hear-international"
+        },
+        {
+          "word": "intersect",
+          "gloss": "cross between lines",
+          "voice": "word-intersect",
+          "hear": "hear-intersect"
+        }
+      ],
+      "scene": "bridge",
+      "art": "art-inter.png",
+      "voice": "lesson-inter",
+      "say": "say-inter"
+    },
+    {
+      "id": "trans",
+      "kind": "prefix",
+      "part": "trans-",
+      "meaning": "across",
+      "story": "A paper boat sailed across the pond from one grassy bank to the other. Trans- means across.",
+      "speak": "trans",
+      "examples": [
+        {
+          "word": "transport",
+          "gloss": "carry across",
+          "voice": "word-transport",
+          "hear": "hear-transport"
+        },
+        {
+          "word": "transfer",
+          "gloss": "move across",
+          "voice": "word-transfer",
+          "hear": "hear-transfer"
+        },
+        {
+          "word": "transatlantic",
+          "gloss": "across the Atlantic",
+          "voice": "word-transatlantic",
+          "hear": "hear-transatlantic"
+        }
+      ],
+      "scene": "across",
+      "art": "art-trans.png",
+      "voice": "lesson-trans",
+      "say": "say-trans"
+    },
+    {
+      "id": "bi",
+      "kind": "prefix",
+      "part": "bi-",
+      "meaning": "two",
+      "story": "Bea rode a bicycle with two round wheels and rang two bells. Bi- means two.",
+      "speak": "bi",
+      "examples": [
+        {
+          "word": "bicycle",
+          "gloss": "a two-wheel ride",
+          "voice": "word-bicycle",
+          "hear": "hear-bicycle"
+        },
+        {
+          "word": "bilingual",
+          "gloss": "able to use two languages",
+          "voice": "word-bilingual",
+          "hear": "hear-bilingual"
+        },
+        {
+          "word": "biceps",
+          "gloss": "the muscle with two heads",
+          "voice": "word-biceps",
+          "hear": "hear-biceps"
+        }
+      ],
+      "scene": "bicycle",
+      "art": "art-bi.png",
+      "voice": "lesson-bi",
+      "say": "say-bi"
+    },
+    {
+      "id": "tri",
+      "kind": "prefix",
+      "part": "tri-",
+      "meaning": "three",
+      "story": "Tia built a triangle from three sticks and set three shells on top. Tri- means three.",
+      "speak": "tri",
+      "examples": [
+        {
+          "word": "triangle",
+          "gloss": "a shape with three sides",
+          "voice": "word-triangle",
+          "hear": "hear-triangle"
+        },
+        {
+          "word": "tricycle",
+          "gloss": "a three-wheel ride",
+          "voice": "word-tricycle",
+          "hear": "hear-tricycle"
+        },
+        {
+          "word": "trio",
+          "gloss": "a group of three",
+          "voice": "word-trio",
+          "hear": "hear-trio"
+        }
+      ],
+      "scene": "triangle",
+      "art": "art-tri.png",
+      "voice": "lesson-tri",
+      "say": "say-tri"
+    },
+    {
+      "id": "semi",
+      "kind": "prefix",
+      "part": "semi-",
+      "meaning": "half",
+      "story": "Sam cut the moon cookie and kept only one half. Semi- means half.",
+      "speak": "semi",
+      "examples": [
+        {
+          "word": "semicircle",
+          "gloss": "half a circle",
+          "voice": "word-semicircle",
+          "hear": "hear-semicircle"
+        },
+        {
+          "word": "semifinal",
+          "gloss": "the round just before the final",
+          "voice": "word-semifinal",
+          "hear": "hear-semifinal"
+        },
+        {
+          "word": "semisweet",
+          "gloss": "half sweet",
+          "voice": "word-semisweet",
+          "hear": "hear-semisweet"
+        }
+      ],
+      "scene": "half",
+      "art": "art-semi.png",
+      "voice": "lesson-semi",
+      "say": "say-semi"
+    },
+    {
+      "id": "multi",
+      "kind": "prefix",
+      "part": "multi-",
+      "meaning": "many",
+      "story": "Maya opened a crayon box and many colors spilled across the table. Multi- means many.",
+      "speak": "multi",
+      "examples": [
+        {
+          "word": "multicolor",
+          "gloss": "many colors",
+          "voice": "word-multicolor",
+          "hear": "hear-multicolor"
+        },
+        {
+          "word": "multiply",
+          "gloss": "make many times more",
+          "voice": "word-multiply",
+          "hear": "hear-multiply"
+        },
+        {
+          "word": "multitask",
+          "gloss": "do many jobs",
+          "voice": "word-multitask",
+          "hear": "hear-multitask"
+        }
+      ],
+      "scene": "crayons",
+      "art": "art-multi.png",
+      "voice": "lesson-multi",
+      "say": "say-multi"
+    },
+    {
+      "id": "auto",
+      "kind": "prefix",
+      "part": "auto-",
+      "meaning": "self",
+      "story": "The little toy car started by itself when nobody pushed it. Auto- means self.",
+      "speak": "auto",
+      "examples": [
+        {
+          "word": "automatic",
+          "gloss": "working by itself",
+          "voice": "word-automatic",
+          "hear": "hear-automatic"
+        },
+        {
+          "word": "autograph",
+          "gloss": "a name written by oneself",
+          "voice": "word-autograph",
+          "hear": "hear-autograph"
+        },
+        {
+          "word": "autopilot",
+          "gloss": "a self-steering helper",
+          "voice": "word-autopilot",
+          "hear": "hear-autopilot"
+        }
+      ],
+      "scene": "selfcar",
+      "art": "art-auto.png",
+      "voice": "lesson-auto",
+      "say": "say-auto"
+    },
+    {
+      "id": "tele",
+      "kind": "prefix",
+      "part": "tele-",
+      "meaning": "far",
+      "story": "Tess used a telescope to see a kite that was far across the field. Tele- means far.",
+      "speak": "tele",
+      "examples": [
+        {
+          "word": "telephone",
+          "gloss": "a tool for talking far away",
+          "voice": "word-telephone",
+          "hear": "hear-telephone"
+        },
+        {
+          "word": "television",
+          "gloss": "pictures sent from far away",
+          "voice": "word-television",
+          "hear": "hear-television"
+        },
+        {
+          "word": "telescope",
+          "gloss": "a tool for seeing far",
+          "voice": "word-telescope",
+          "hear": "hear-telescope"
+        }
+      ],
+      "scene": "telescope",
+      "art": "art-tele.png",
+      "voice": "lesson-tele",
+      "say": "say-tele"
+    },
+    {
+      "id": "micro",
+      "kind": "prefix",
+      "part": "micro-",
+      "meaning": "very small",
+      "story": "Max looked through a microscope and found a tiny seed no eye could see alone. Micro- means very small.",
+      "speak": "micro",
+      "examples": [
+        {
+          "word": "microscope",
+          "gloss": "a tool for seeing tiny things",
+          "voice": "word-microscope",
+          "hear": "hear-microscope"
+        },
+        {
+          "word": "microphone",
+          "gloss": "a tool that catches small sounds",
+          "voice": "word-microphone",
+          "hear": "hear-microphone"
+        },
+        {
+          "word": "microwave",
+          "gloss": "a very small wave",
+          "voice": "word-microwave",
+          "hear": "hear-microwave"
+        }
+      ],
+      "scene": "micro",
+      "art": "art-micro.png",
+      "voice": "lesson-micro",
+      "say": "say-micro"
+    },
+    {
+      "id": "ful",
+      "kind": "suffix",
+      "part": "-ful",
+      "meaning": "full of",
+      "story": "Faye carried a cup that was full of warm cocoa, right up to the brim. The suffix -ful means full of.",
+      "speak": "ful",
+      "examples": [
+        {
+          "word": "hopeful",
+          "gloss": "full of hope",
+          "voice": "word-hopeful",
+          "hear": "hear-hopeful"
+        },
+        {
+          "word": "careful",
+          "gloss": "full of care",
+          "voice": "word-careful",
+          "hear": "hear-careful"
+        },
+        {
+          "word": "joyful",
+          "gloss": "full of joy",
+          "voice": "word-joyful",
+          "hear": "hear-joyful"
+        }
+      ],
+      "scene": "fullcup",
+      "art": "art-ful.png",
+      "voice": "lesson-ful",
+      "say": "say-ful"
+    },
+    {
+      "id": "less",
+      "kind": "suffix",
+      "part": "-less",
+      "meaning": "without",
+      "story": "Leo opened a lunch box and found it empty. The sandwich was gone, so the box was without food. -Less means without.",
+      "speak": "less",
+      "examples": [
+        {
+          "word": "hopeless",
+          "gloss": "without hope",
+          "voice": "word-hopeless",
+          "hear": "hear-hopeless"
+        },
+        {
+          "word": "careless",
+          "gloss": "without care",
+          "voice": "word-careless",
+          "hear": "hear-careless"
+        },
+        {
+          "word": "fearless",
+          "gloss": "without fear",
+          "voice": "word-fearless",
+          "hear": "hear-fearless"
+        }
+      ],
+      "scene": "emptybox",
+      "art": "art-less.png",
+      "voice": "lesson-less",
+      "say": "say-less"
+    },
+    {
+      "id": "ly",
+      "kind": "suffix",
+      "part": "-ly",
+      "meaning": "in that way",
+      "story": "Lila walked softly, the way a cat walks. Adding -ly told how she moved. -Ly means in that way.",
+      "speak": "ly",
+      "examples": [
+        {
+          "word": "quickly",
+          "gloss": "in a quick way",
+          "voice": "word-quickly",
+          "hear": "hear-quickly"
+        },
+        {
+          "word": "kindly",
+          "gloss": "in a kind way",
+          "voice": "word-kindly",
+          "hear": "hear-kindly"
+        },
+        {
+          "word": "slowly",
+          "gloss": "in a slow way",
+          "voice": "word-slowly",
+          "hear": "hear-slowly"
+        }
+      ],
+      "scene": "softwalk",
+      "art": "art-ly.png",
+      "voice": "lesson-ly",
+      "say": "say-ly"
+    },
+    {
+      "id": "er",
+      "kind": "suffix",
+      "part": "-er",
+      "meaning": "more, or a person who",
+      "story": "The baker stood beside a taller friend. One -er named the person who bakes, and the other meant more tall. -Er can mean a person who, or more.",
+      "speak": "er",
+      "examples": [
+        {
+          "word": "teacher",
+          "gloss": "a person who teaches",
+          "voice": "word-teacher",
+          "hear": "hear-teacher"
+        },
+        {
+          "word": "taller",
+          "gloss": "more tall",
+          "voice": "word-taller",
+          "hear": "hear-taller"
+        },
+        {
+          "word": "singer",
+          "gloss": "a person who sings",
+          "voice": "word-singer",
+          "hear": "hear-singer"
+        }
+      ],
+      "scene": "baker",
+      "art": "art-er.png",
+      "voice": "lesson-er",
+      "say": "say-er"
+    },
+    {
+      "id": "est",
+      "kind": "suffix",
+      "part": "-est",
+      "meaning": "the most",
+      "story": "Three sunflowers stood in a row, and the last one was the most tall of all. -Est means the most.",
+      "speak": "est",
+      "examples": [
+        {
+          "word": "tallest",
+          "gloss": "the most tall",
+          "voice": "word-tallest",
+          "hear": "hear-tallest"
+        },
+        {
+          "word": "fastest",
+          "gloss": "the most fast",
+          "voice": "word-fastest",
+          "hear": "hear-fastest"
+        },
+        {
+          "word": "kindest",
+          "gloss": "the most kind",
+          "voice": "word-kindest",
+          "hear": "hear-kindest"
+        }
+      ],
+      "scene": "tallest",
+      "art": "art-est.png",
+      "voice": "lesson-est",
+      "say": "say-est"
+    },
+    {
+      "id": "ness",
+      "kind": "suffix",
+      "part": "-ness",
+      "meaning": "the state of",
+      "story": "After the rain, the park had a calm, quiet feeling. That feeling was the state of being calm. -Ness means the state of.",
+      "speak": "ness",
+      "examples": [
+        {
+          "word": "kindness",
+          "gloss": "the state of being kind",
+          "voice": "word-kindness",
+          "hear": "hear-kindness"
+        },
+        {
+          "word": "darkness",
+          "gloss": "the state of being dark",
+          "voice": "word-darkness",
+          "hear": "hear-darkness"
+        },
+        {
+          "word": "happiness",
+          "gloss": "the state of being happy",
+          "voice": "word-happiness",
+          "hear": "hear-happiness"
+        }
+      ],
+      "scene": "calm",
+      "art": "art-ness.png",
+      "voice": "lesson-ness",
+      "say": "say-ness"
+    },
+    {
+      "id": "able",
+      "kind": "suffix",
+      "part": "-able",
+      "meaning": "able to be",
+      "story": "The puzzle pieces clicked, and the picture could be finished. -Able means able to be done.",
+      "speak": "able",
+      "examples": [
+        {
+          "word": "readable",
+          "gloss": "able to be read",
+          "voice": "word-readable",
+          "hear": "hear-readable"
+        },
+        {
+          "word": "washable",
+          "gloss": "able to be washed",
+          "voice": "word-washable",
+          "hear": "hear-washable"
+        },
+        {
+          "word": "breakable",
+          "gloss": "able to be broken",
+          "voice": "word-breakable",
+          "hear": "hear-breakable"
+        }
+      ],
+      "scene": "puzzle",
+      "art": "art-able.png",
+      "voice": "lesson-able",
+      "say": "say-able"
+    },
+    {
+      "id": "tion",
+      "kind": "suffix",
+      "part": "-tion",
+      "meaning": "the act or result of",
+      "story": "The class finished a drawing, and the finished picture was the result of the work. -Tion names the act or the result.",
+      "speak": "tion",
+      "examples": [
+        {
+          "word": "action",
+          "gloss": "the act of doing",
+          "voice": "word-action",
+          "hear": "hear-action"
+        },
+        {
+          "word": "creation",
+          "gloss": "the result of creating",
+          "voice": "word-creation",
+          "hear": "hear-creation"
+        },
+        {
+          "word": "direction",
+          "gloss": "the act of pointing a way",
+          "voice": "word-direction",
+          "hear": "hear-direction"
+        }
+      ],
+      "scene": "drawing",
+      "art": "art-tion.png",
+      "voice": "lesson-tion",
+      "say": "say-tion"
+    },
+    {
+      "id": "ous",
+      "kind": "suffix",
+      "part": "-ous",
+      "meaning": "full of",
+      "story": "A thundercloud was full of danger, so the picnic friends hurried inside. -Ous means full of.",
+      "speak": "ous",
+      "examples": [
+        {
+          "word": "dangerous",
+          "gloss": "full of danger",
+          "voice": "word-dangerous",
+          "hear": "hear-dangerous"
+        },
+        {
+          "word": "joyous",
+          "gloss": "full of joy",
+          "voice": "word-joyous",
+          "hear": "hear-joyous"
+        },
+        {
+          "word": "famous",
+          "gloss": "full of fame",
+          "voice": "word-famous",
+          "hear": "hear-famous"
+        }
+      ],
+      "scene": "storm",
+      "art": "art-ous.png",
+      "voice": "lesson-ous",
+      "say": "say-ous"
+    },
+    {
+      "id": "y",
+      "kind": "suffix",
+      "part": "-y",
+      "meaning": "full of, or like",
+      "story": "The puppy's fur was full of mud after the puddle jump. -Y can mean full of, or like.",
+      "speak": "y",
+      "examples": [
+        {
+          "word": "muddy",
+          "gloss": "full of mud",
+          "voice": "word-muddy",
+          "hear": "hear-muddy"
+        },
+        {
+          "word": "sunny",
+          "gloss": "full of sun",
+          "voice": "word-sunny",
+          "hear": "hear-sunny"
+        },
+        {
+          "word": "rainy",
+          "gloss": "full of rain",
+          "voice": "word-rainy",
+          "hear": "hear-rainy"
+        }
+      ],
+      "scene": "muddy",
+      "art": "art-y.png",
+      "voice": "lesson-y",
+      "say": "say-y"
+    },
+    {
+      "id": "ist",
+      "kind": "suffix",
+      "part": "-ist",
+      "meaning": "a person who",
+      "story": "The pianist sat at the piano and played a song. An -ist is a person who does that work.",
+      "speak": "ist",
+      "examples": [
+        {
+          "word": "artist",
+          "gloss": "a person who makes art",
+          "voice": "word-artist",
+          "hear": "hear-artist"
+        },
+        {
+          "word": "pianist",
+          "gloss": "a person who plays piano",
+          "voice": "word-pianist",
+          "hear": "hear-pianist"
+        },
+        {
+          "word": "scientist",
+          "gloss": "a person who studies science",
+          "voice": "word-scientist",
+          "hear": "hear-scientist"
+        }
+      ],
+      "scene": "piano",
+      "art": "art-ist.png",
+      "voice": "lesson-ist",
+      "say": "say-ist"
+    },
+    {
+      "id": "ment",
+      "kind": "suffix",
+      "part": "-ment",
+      "meaning": "the result of",
+      "story": "Friends mixed paper, glue, and glitter, and the finished card was the result. -Ment names that result.",
+      "speak": "ment",
+      "examples": [
+        {
+          "word": "enjoyment",
+          "gloss": "the result of enjoying",
+          "voice": "word-enjoyment",
+          "hear": "hear-enjoyment"
+        },
+        {
+          "word": "movement",
+          "gloss": "the result of moving",
+          "voice": "word-movement",
+          "hear": "hear-movement"
+        },
+        {
+          "word": "agreement",
+          "gloss": "the result of agreeing",
+          "voice": "word-agreement",
+          "hear": "hear-agreement"
+        }
+      ],
+      "scene": "card",
+      "art": "art-ment.png",
+      "voice": "lesson-ment",
+      "say": "say-ment"
+    },
+    {
+      "id": "ship",
+      "kind": "suffix",
+      "part": "-ship",
+      "meaning": "the state of being",
+      "story": "Two friends shared a boat and a promise to help each other. Their friendship was the state of being friends. -Ship means the state of being.",
+      "speak": "ship",
+      "examples": [
+        {
+          "word": "friendship",
+          "gloss": "the state of being friends",
+          "voice": "word-friendship",
+          "hear": "hear-friendship"
+        },
+        {
+          "word": "leadership",
+          "gloss": "the state of being a leader",
+          "voice": "word-leadership",
+          "hear": "hear-leadership"
+        },
+        {
+          "word": "membership",
+          "gloss": "the state of being a member",
+          "voice": "word-membership",
+          "hear": "hear-membership"
+        }
+      ],
+      "scene": "friends",
+      "art": "art-ship.png",
+      "voice": "lesson-ship",
+      "say": "say-ship"
+    },
+    {
+      "id": "hood",
+      "kind": "suffix",
+      "part": "-hood",
+      "meaning": "the time or state of",
+      "story": "Grandpa opened a photo of himself as a small child. That time of life was childhood. -Hood means the time or state of.",
+      "speak": "hood",
+      "examples": [
+        {
+          "word": "childhood",
+          "gloss": "the time of being a child",
+          "voice": "word-childhood",
+          "hear": "hear-childhood"
+        },
+        {
+          "word": "neighborhood",
+          "gloss": "the place of being neighbors",
+          "voice": "word-neighborhood",
+          "hear": "hear-neighborhood"
+        },
+        {
+          "word": "brotherhood",
+          "gloss": "the state of being brothers",
+          "voice": "word-brotherhood",
+          "hear": "hear-brotherhood"
+        }
+      ],
+      "scene": "photo",
+      "art": "art-hood.png",
+      "voice": "lesson-hood",
+      "say": "say-hood"
+    },
+    {
+      "id": "ward",
+      "kind": "suffix",
+      "part": "-ward",
+      "meaning": "toward",
+      "story": "The duck family walked toward the pond, not away from it. -Ward means toward.",
+      "speak": "ward",
+      "examples": [
+        {
+          "word": "forward",
+          "gloss": "toward the front",
+          "voice": "word-forward",
+          "hear": "hear-forward"
+        },
+        {
+          "word": "backward",
+          "gloss": "toward the back",
+          "voice": "word-backward",
+          "hear": "hear-backward"
+        },
+        {
+          "word": "homeward",
+          "gloss": "toward home",
+          "voice": "word-homeward",
+          "hear": "hear-homeward"
+        }
+      ],
+      "scene": "toward",
+      "art": "art-ward.png",
+      "voice": "lesson-ward",
+      "say": "say-ward"
+    },
+    {
+      "id": "ize",
+      "kind": "suffix",
+      "part": "-ize",
+      "meaning": "to make",
+      "story": "The baker used a cookie cutter to make the dough into stars. -Ize means to make.",
+      "speak": "ize",
+      "examples": [
+        {
+          "word": "finalize",
+          "gloss": "to make final",
+          "voice": "word-finalize",
+          "hear": "hear-finalize"
+        },
+        {
+          "word": "customize",
+          "gloss": "to make custom",
+          "voice": "word-customize",
+          "hear": "hear-customize"
+        },
+        {
+          "word": "organize",
+          "gloss": "to make organized",
+          "voice": "word-organize",
+          "hear": "hear-organize"
+        }
+      ],
+      "scene": "cutter",
+      "art": "art-ize.png",
+      "voice": "lesson-ize",
+      "say": "say-ize"
+    },
+    {
+      "id": "port",
+      "kind": "root",
+      "part": "port",
+      "meaning": "carry",
+      "story": "Porter the puppy carried a backpack across the yard. The root port means carry.",
+      "speak": "port",
+      "examples": [
+        {
+          "word": "portable",
+          "gloss": "able to be carried",
+          "voice": "word-portable",
+          "hear": "hear-portable"
+        },
+        {
+          "word": "transport",
+          "gloss": "carry across",
+          "voice": "word-transport",
+          "hear": "hear-transport"
+        },
+        {
+          "word": "porter",
+          "gloss": "a person who carries bags",
+          "voice": "word-porter",
+          "hear": "hear-porter"
+        }
+      ],
+      "scene": "carry",
+      "art": "art-port.png",
+      "voice": "lesson-port",
+      "say": "say-port"
+    },
+    {
+      "id": "rupt",
+      "kind": "root",
+      "part": "rupt",
+      "meaning": "break",
+      "story": "A bubble grew too big and broke with a tiny pop. The root rupt means break.",
+      "speak": "rupt",
+      "examples": [
+        {
+          "word": "erupt",
+          "gloss": "break out",
+          "voice": "word-erupt",
+          "hear": "hear-erupt"
+        },
+        {
+          "word": "interrupt",
+          "gloss": "break in between",
+          "voice": "word-interrupt",
+          "hear": "hear-interrupt"
+        },
+        {
+          "word": "rupture",
+          "gloss": "a break",
+          "voice": "word-rupture",
+          "hear": "hear-rupture"
+        }
+      ],
+      "scene": "bubble",
+      "art": "art-rupt.png",
+      "voice": "lesson-rupt",
+      "say": "say-rupt"
+    },
+    {
+      "id": "dict",
+      "kind": "root",
+      "part": "dict",
+      "meaning": "say",
+      "story": "The teacher said each spelling word, and the class wrote what was said. The root dict means say.",
+      "speak": "dict",
+      "examples": [
+        {
+          "word": "dictate",
+          "gloss": "say for someone to write",
+          "voice": "word-dictate",
+          "hear": "hear-dictate"
+        },
+        {
+          "word": "predict",
+          "gloss": "say before",
+          "voice": "word-predict",
+          "hear": "hear-predict"
+        },
+        {
+          "word": "dictionary",
+          "gloss": "a book that says what words mean",
+          "voice": "word-dictionary",
+          "hear": "hear-dictionary"
+        }
+      ],
+      "scene": "dictate",
+      "art": "art-dict.png",
+      "voice": "lesson-dict",
+      "say": "say-dict"
+    },
+    {
+      "id": "scrib",
+      "kind": "root",
+      "part": "scrib",
+      "meaning": "write",
+      "story": "Scrib the squirrel wrote a note with a stubby pencil. The root scrib, or script, means write.",
+      "speak": "scrib",
+      "examples": [
+        {
+          "word": "scribble",
+          "gloss": "write quickly and messily",
+          "voice": "word-scribble",
+          "hear": "hear-scribble"
+        },
+        {
+          "word": "describe",
+          "gloss": "write or tell about",
+          "voice": "word-describe",
+          "hear": "hear-describe"
+        },
+        {
+          "word": "script",
+          "gloss": "words written for a play",
+          "voice": "word-script",
+          "hear": "hear-script"
+        }
+      ],
+      "scene": "write",
+      "art": "art-scrib.png",
+      "voice": "lesson-scrib",
+      "say": "say-scrib"
+    },
+    {
+      "id": "vis",
+      "kind": "root",
+      "part": "vis",
+      "meaning": "see",
+      "story": "Vis the owl could see a mouse from the top of the pine. The root vis means see.",
+      "speak": "vis",
+      "examples": [
+        {
+          "word": "visit",
+          "gloss": "go to see someone",
+          "voice": "word-visit",
+          "hear": "hear-visit"
+        },
+        {
+          "word": "visible",
+          "gloss": "able to be seen",
+          "voice": "word-visible",
+          "hear": "hear-visible"
+        },
+        {
+          "word": "vision",
+          "gloss": "the power to see",
+          "voice": "word-vision",
+          "hear": "hear-vision"
+        }
+      ],
+      "scene": "owl",
+      "art": "art-vis.png",
+      "voice": "lesson-vis",
+      "say": "say-vis"
+    },
+    {
+      "id": "aud",
+      "kind": "root",
+      "part": "aud",
+      "meaning": "hear",
+      "story": "The audience cupped their ears as the drum began. The root aud means hear.",
+      "speak": "aud",
+      "examples": [
+        {
+          "word": "audio",
+          "gloss": "sound you can hear",
+          "voice": "word-audio",
+          "hear": "hear-audio"
+        },
+        {
+          "word": "audience",
+          "gloss": "people who hear a show",
+          "voice": "word-audience",
+          "hear": "hear-audience"
+        },
+        {
+          "word": "audible",
+          "gloss": "able to be heard",
+          "voice": "word-audible",
+          "hear": "hear-audible"
+        }
+      ],
+      "scene": "hear",
+      "art": "art-aud.png",
+      "voice": "lesson-aud",
+      "say": "say-aud"
+    },
+    {
+      "id": "spect",
+      "kind": "root",
+      "part": "spect",
+      "meaning": "look",
+      "story": "Spectators leaned forward to look at the kite race. The root spect means look.",
+      "speak": "spect",
+      "examples": [
+        {
+          "word": "inspect",
+          "gloss": "look closely",
+          "voice": "word-inspect",
+          "hear": "hear-inspect"
+        },
+        {
+          "word": "spectator",
+          "gloss": "a person who looks at a game",
+          "voice": "word-spectator",
+          "hear": "hear-spectator"
+        },
+        {
+          "word": "respect",
+          "gloss": "look up to someone",
+          "voice": "word-respect",
+          "hear": "hear-respect"
+        }
+      ],
+      "scene": "look",
+      "art": "art-spect.png",
+      "voice": "lesson-spect",
+      "say": "say-spect"
+    },
+    {
+      "id": "struct",
+      "kind": "root",
+      "part": "struct",
+      "meaning": "build",
+      "story": "The crew stacked blocks until a tall tower stood. The root struct means build.",
+      "speak": "struct",
+      "examples": [
+        {
+          "word": "construct",
+          "gloss": "build together",
+          "voice": "word-construct",
+          "hear": "hear-construct"
+        },
+        {
+          "word": "structure",
+          "gloss": "something built",
+          "voice": "word-structure",
+          "hear": "hear-structure"
+        },
+        {
+          "word": "instruct",
+          "gloss": "build skill by teaching",
+          "voice": "word-instruct",
+          "hear": "hear-instruct"
+        }
+      ],
+      "scene": "tower",
+      "art": "art-struct.png",
+      "voice": "lesson-struct",
+      "say": "say-struct"
+    },
+    {
+      "id": "ject",
+      "kind": "root",
+      "part": "ject",
+      "meaning": "throw",
+      "story": "Jay threw the ball, and it sailed over the fence. The root ject means throw.",
+      "speak": "ject",
+      "examples": [
+        {
+          "word": "eject",
+          "gloss": "throw out",
+          "voice": "word-eject",
+          "hear": "hear-eject"
+        },
+        {
+          "word": "reject",
+          "gloss": "throw back",
+          "voice": "word-reject",
+          "hear": "hear-reject"
+        },
+        {
+          "word": "project",
+          "gloss": "throw a picture forward",
+          "voice": "word-project",
+          "hear": "hear-project"
+        }
+      ],
+      "scene": "throw",
+      "art": "art-ject.png",
+      "voice": "lesson-ject",
+      "say": "say-ject"
+    },
+    {
+      "id": "tract",
+      "kind": "root",
+      "part": "tract",
+      "meaning": "pull",
+      "story": "A tractor pulled the wagon out of the mud. The root tract means pull.",
+      "speak": "tract",
+      "examples": [
+        {
+          "word": "tractor",
+          "gloss": "a machine that pulls",
+          "voice": "word-tractor",
+          "hear": "hear-tractor"
+        },
+        {
+          "word": "attract",
+          "gloss": "pull toward",
+          "voice": "word-attract",
+          "hear": "hear-attract"
+        },
+        {
+          "word": "subtract",
+          "gloss": "pull a number away",
+          "voice": "word-subtract",
+          "hear": "hear-subtract"
+        }
+      ],
+      "scene": "tractor",
+      "art": "art-tract.png",
+      "voice": "lesson-tract",
+      "say": "say-tract"
+    },
+    {
+      "id": "ped",
+      "kind": "root",
+      "part": "ped",
+      "meaning": "foot",
+      "story": "Penny counted the feet on a centipede toy and ran out of toes. The root ped means foot.",
+      "speak": "ped",
+      "examples": [
+        {
+          "word": "pedal",
+          "gloss": "a foot lever",
+          "voice": "word-pedal",
+          "hear": "hear-pedal"
+        },
+        {
+          "word": "pedestrian",
+          "gloss": "a person who goes on foot",
+          "voice": "word-pedestrian",
+          "hear": "hear-pedestrian"
+        },
+        {
+          "word": "centipede",
+          "gloss": "a bug with many feet",
+          "voice": "word-centipede",
+          "hear": "hear-centipede"
+        }
+      ],
+      "scene": "feet",
+      "art": "art-ped.png",
+      "voice": "lesson-ped",
+      "say": "say-ped"
+    },
+    {
+      "id": "bio",
+      "kind": "root",
+      "part": "bio",
+      "meaning": "life",
+      "story": "The class watched a bean sprout push up, full of new life. The root bio means life.",
+      "speak": "bio",
+      "examples": [
+        {
+          "word": "biology",
+          "gloss": "the study of life",
+          "voice": "word-biology",
+          "hear": "hear-biology"
+        },
+        {
+          "word": "biography",
+          "gloss": "a life story written down",
+          "voice": "word-biography",
+          "hear": "hear-biography"
+        },
+        {
+          "word": "antibiotic",
+          "gloss": "a medicine against tiny living germs",
+          "voice": "word-antibiotic",
+          "hear": "hear-antibiotic"
+        }
+      ],
+      "scene": "sprout",
+      "art": "art-bio.png",
+      "voice": "lesson-bio",
+      "say": "say-bio"
+    },
+    {
+      "id": "geo",
+      "kind": "root",
+      "part": "geo",
+      "meaning": "earth",
+      "story": "A globe showed oceans and land, the whole earth in one turn. The root geo means earth.",
+      "speak": "geo",
+      "examples": [
+        {
+          "word": "geography",
+          "gloss": "the study of Earth's places",
+          "voice": "word-geography",
+          "hear": "hear-geography"
+        },
+        {
+          "word": "geology",
+          "gloss": "the study of Earth's rocks",
+          "voice": "word-geology",
+          "hear": "hear-geology"
+        },
+        {
+          "word": "geometry",
+          "gloss": "the study of shapes and measures",
+          "voice": "word-geometry",
+          "hear": "hear-geometry"
+        }
+      ],
+      "scene": "globe",
+      "art": "art-geo.png",
+      "voice": "lesson-geo",
+      "say": "say-geo"
+    },
+    {
+      "id": "hydr",
+      "kind": "root",
+      "part": "hydr",
+      "meaning": "water",
+      "story": "The dry garden drank from the hose until every leaf shone. The root hydr means water.",
+      "speak": "hydr",
+      "examples": [
+        {
+          "word": "hydrate",
+          "gloss": "give water",
+          "voice": "word-hydrate",
+          "hear": "hear-hydrate"
+        },
+        {
+          "word": "hydrant",
+          "gloss": "a street pipe that gives water",
+          "voice": "word-hydrant",
+          "hear": "hear-hydrant"
+        },
+        {
+          "word": "hydrogen",
+          "gloss": "a gas that helps make water",
+          "voice": "word-hydrogen",
+          "hear": "hear-hydrogen"
+        }
+      ],
+      "scene": "water",
+      "art": "art-hydr.png",
+      "voice": "lesson-hydr",
+      "say": "say-hydr"
+    },
+    {
+      "id": "photo",
+      "kind": "root",
+      "part": "photo",
+      "meaning": "light",
+      "story": "A camera flash filled the room with a bright burst of light. The root photo means light.",
+      "speak": "photo",
+      "examples": [
+        {
+          "word": "photograph",
+          "gloss": "a picture made with light",
+          "voice": "word-photograph",
+          "hear": "hear-photograph"
+        },
+        {
+          "word": "photosynthesis",
+          "gloss": "plants making food with light",
+          "voice": "word-photosynthesis",
+          "hear": "hear-photosynthesis"
+        },
+        {
+          "word": "photon",
+          "gloss": "a tiny bit of light",
+          "voice": "word-photon",
+          "hear": "hear-photon"
+        }
+      ],
+      "scene": "flash",
+      "art": "art-photo.png",
+      "voice": "lesson-photo",
+      "say": "say-photo"
+    },
+    {
+      "id": "phon",
+      "kind": "root",
+      "part": "phon",
+      "meaning": "sound",
+      "story": "The phone rang, and a clear sound jumped out of the speaker. The root phon means sound.",
+      "speak": "phon",
+      "examples": [
+        {
+          "word": "telephone",
+          "gloss": "sound from far away",
+          "voice": "word-telephone",
+          "hear": "hear-telephone"
+        },
+        {
+          "word": "microphone",
+          "gloss": "a tool for small sounds",
+          "voice": "word-microphone",
+          "hear": "hear-microphone"
+        },
+        {
+          "word": "symphony",
+          "gloss": "many sounds played together",
+          "voice": "word-symphony",
+          "hear": "hear-symphony"
+        }
+      ],
+      "scene": "phone",
+      "art": "art-phon.png",
+      "voice": "lesson-phon",
+      "say": "say-phon"
+    },
+    {
+      "id": "graph",
+      "kind": "root",
+      "part": "graph",
+      "meaning": "write or draw",
+      "story": "Gia drew a line graph of how tall her plant grew. The root graph means write or draw.",
+      "speak": "graph",
+      "examples": [
+        {
+          "word": "autograph",
+          "gloss": "a name written by oneself",
+          "voice": "word-autograph",
+          "hear": "hear-autograph"
+        },
+        {
+          "word": "paragraph",
+          "gloss": "a written group of sentences",
+          "voice": "word-paragraph",
+          "hear": "hear-paragraph"
+        },
+        {
+          "word": "graphic",
+          "gloss": "drawn or written clearly",
+          "voice": "word-graphic",
+          "hear": "hear-graphic"
+        }
+      ],
+      "scene": "graph",
+      "art": "art-graph.png",
+      "voice": "lesson-graph",
+      "say": "say-graph"
+    },
+    {
+      "id": "chron",
+      "kind": "root",
+      "part": "chron",
+      "meaning": "time",
+      "story": "The stopwatch ticked while the race went on. The root chron means time.",
+      "speak": "chron",
+      "examples": [
+        {
+          "word": "chronological",
+          "gloss": "in time order",
+          "voice": "word-chronological",
+          "hear": "hear-chronological"
+        },
+        {
+          "word": "synchronize",
+          "gloss": "make times match",
+          "voice": "word-synchronize",
+          "hear": "hear-synchronize"
+        },
+        {
+          "word": "chronicle",
+          "gloss": "a record of events in time",
+          "voice": "word-chronicle",
+          "hear": "hear-chronicle"
+        }
+      ],
+      "scene": "clock",
+      "art": "art-chron.png",
+      "voice": "lesson-chron",
+      "say": "say-chron"
+    },
+    {
+      "id": "therm",
+      "kind": "root",
+      "part": "therm",
+      "meaning": "heat",
+      "story": "The thermometer climbed as the soup began to steam. The root therm means heat.",
+      "speak": "therm",
+      "examples": [
+        {
+          "word": "thermometer",
+          "gloss": "a tool that measures heat",
+          "voice": "word-thermometer",
+          "hear": "hear-thermometer"
+        },
+        {
+          "word": "thermal",
+          "gloss": "having to do with heat",
+          "voice": "word-thermal",
+          "hear": "hear-thermal"
+        },
+        {
+          "word": "thermostat",
+          "gloss": "a control that holds a heat level",
+          "voice": "word-thermostat",
+          "hear": "hear-thermostat"
+        }
+      ],
+      "scene": "heat",
+      "art": "art-therm.png",
+      "voice": "lesson-therm",
+      "say": "say-therm"
+    },
+    {
+      "id": "cycl",
+      "kind": "root",
+      "part": "cycl",
+      "meaning": "circle",
+      "story": "The bike wheel spun in a perfect circle down the path. The root cycl means circle.",
+      "speak": "cycl",
+      "examples": [
+        {
+          "word": "bicycle",
+          "gloss": "a two-circle ride",
+          "voice": "word-bicycle",
+          "hear": "hear-bicycle"
+        },
+        {
+          "word": "cycle",
+          "gloss": "a circle of events",
+          "voice": "word-cycle",
+          "hear": "hear-cycle"
+        },
+        {
+          "word": "cyclone",
+          "gloss": "a circling storm",
+          "voice": "word-cyclone",
+          "hear": "hear-cyclone"
+        }
+      ],
+      "scene": "wheel",
+      "art": "art-cycl.png",
+      "voice": "lesson-cycl",
+      "say": "say-cycl"
+    },
+    {
+      "id": "form",
+      "kind": "root",
+      "part": "form",
+      "meaning": "shape",
+      "story": "Clay in the child's hands changed into a bowl shape. The root form means shape.",
+      "speak": "form",
+      "examples": [
+        {
+          "word": "transform",
+          "gloss": "change shape",
+          "voice": "word-transform",
+          "hear": "hear-transform"
+        },
+        {
+          "word": "uniform",
+          "gloss": "one shared shape of clothes",
+          "voice": "word-uniform",
+          "hear": "hear-uniform"
+        },
+        {
+          "word": "format",
+          "gloss": "the shape of a page",
+          "voice": "word-format",
+          "hear": "hear-format"
+        }
+      ],
+      "scene": "clay",
+      "art": "art-form.png",
+      "voice": "lesson-form",
+      "say": "say-form"
+    },
+    {
+      "id": "meter",
+      "kind": "root",
+      "part": "meter",
+      "meaning": "measure",
+      "story": "A tape measure stretched from the door to the window. The root meter means measure.",
+      "speak": "meter",
+      "examples": [
+        {
+          "word": "thermometer",
+          "gloss": "a heat measurer",
+          "voice": "word-thermometer",
+          "hear": "hear-thermometer"
+        },
+        {
+          "word": "centimeter",
+          "gloss": "a small unit of measure",
+          "voice": "word-centimeter",
+          "hear": "hear-centimeter"
+        },
+        {
+          "word": "perimeter",
+          "gloss": "the measure around a shape",
+          "voice": "word-perimeter",
+          "hear": "hear-perimeter"
+        }
+      ],
+      "scene": "measure",
+      "art": "art-meter.png",
+      "voice": "lesson-meter",
+      "say": "say-meter"
+    },
+    {
+      "id": "scope",
+      "kind": "root",
+      "part": "scope",
+      "meaning": "look at",
+      "story": "The child looked through a tube and the far hill jumped closer. The root scope means look at.",
+      "speak": "scope",
+      "examples": [
+        {
+          "word": "microscope",
+          "gloss": "look at tiny things",
+          "voice": "word-microscope",
+          "hear": "hear-microscope"
+        },
+        {
+          "word": "telescope",
+          "gloss": "look at far things",
+          "voice": "word-telescope",
+          "hear": "hear-telescope"
+        },
+        {
+          "word": "periscope",
+          "gloss": "look around from below",
+          "voice": "word-periscope",
+          "hear": "hear-periscope"
+        }
+      ],
+      "scene": "looktube",
+      "art": "art-scope.png",
+      "voice": "lesson-scope",
+      "say": "say-scope"
+    },
+    {
+      "id": "voc",
+      "kind": "root",
+      "part": "voc",
+      "meaning": "call",
+      "story": "The coach called the team, and every player turned. The root voc means call.",
+      "speak": "voc",
+      "examples": [
+        {
+          "word": "vocal",
+          "gloss": "using the voice to call",
+          "voice": "word-vocal",
+          "hear": "hear-vocal"
+        },
+        {
+          "word": "vocation",
+          "gloss": "a calling, or life work",
+          "voice": "word-vocation",
+          "hear": "hear-vocation"
+        },
+        {
+          "word": "vocabulary",
+          "gloss": "the words you can call on",
+          "voice": "word-vocabulary",
+          "hear": "hear-vocabulary"
+        }
+      ],
+      "scene": "call",
+      "art": "art-voc.png",
+      "voice": "lesson-voc",
+      "say": "say-voc"
+    },
+    {
+      "id": "mit",
+      "kind": "root",
+      "part": "mit",
+      "meaning": "send",
+      "story": "The mailbox flag went up, and the letter was sent on its way. The root mit, or miss, means send.",
+      "speak": "mit",
+      "examples": [
+        {
+          "word": "submit",
+          "gloss": "send in",
+          "voice": "word-submit",
+          "hear": "hear-submit"
+        },
+        {
+          "word": "transmit",
+          "gloss": "send across",
+          "voice": "word-transmit",
+          "hear": "hear-transmit"
+        },
+        {
+          "word": "mission",
+          "gloss": "a job someone is sent to do",
+          "voice": "word-mission",
+          "hear": "hear-mission"
+        }
+      ],
+      "scene": "send",
+      "art": "art-mit.png",
+      "voice": "lesson-mit",
+      "say": "say-mit"
+    },
+    {
+      "id": "duct",
+      "kind": "root",
+      "part": "duct",
+      "meaning": "lead",
+      "story": "The conductor led the band with a small white stick. The root duct means lead.",
+      "speak": "duct",
+      "examples": [
+        {
+          "word": "conduct",
+          "gloss": "lead",
+          "voice": "word-conduct",
+          "hear": "hear-conduct"
+        },
+        {
+          "word": "aqueduct",
+          "gloss": "a path that leads water",
+          "voice": "word-aqueduct",
+          "hear": "hear-aqueduct"
+        },
+        {
+          "word": "educate",
+          "gloss": "lead someone into learning",
+          "voice": "word-educate",
+          "hear": "hear-educate"
+        }
+      ],
+      "scene": "lead",
+      "art": "art-duct.png",
+      "voice": "lesson-duct",
+      "say": "say-duct"
+    },
+    {
+      "id": "astro",
+      "kind": "root",
+      "part": "astro",
+      "meaning": "star",
+      "story": "At night the hill filled with stars, more than the children could count. The root astro means star.",
+      "speak": "astro",
+      "examples": [
+        {
+          "word": "astronaut",
+          "gloss": "a sailor of the stars",
+          "voice": "word-astronaut",
+          "hear": "hear-astronaut"
+        },
+        {
+          "word": "astronomy",
+          "gloss": "the study of stars",
+          "voice": "word-astronomy",
+          "hear": "hear-astronomy"
+        },
+        {
+          "word": "asteroid",
+          "gloss": "a star-like rock in space",
+          "voice": "word-asteroid",
+          "hear": "hear-asteroid"
+        }
+      ],
+      "scene": "stars",
+      "art": "art-astro.png",
+      "voice": "lesson-astro",
+      "say": "say-astro"
+    },
+    {
+      "id": "luna",
+      "kind": "root",
+      "part": "luna",
+      "meaning": "moon",
+      "story": "A silver moon hung over the quiet lake and painted a path of light. The root luna means moon.",
+      "speak": "luna",
+      "examples": [
+        {
+          "word": "lunar",
+          "gloss": "having to do with the moon",
+          "voice": "word-lunar",
+          "hear": "hear-lunar"
+        },
+        {
+          "word": "semilunar",
+          "gloss": "shaped like a half moon",
+          "voice": "word-semilunar",
+          "hear": "hear-semilunar"
+        },
+        {
+          "word": "lunar eclipse",
+          "gloss": "when the moon moves into Earth's shadow",
+          "voice": "word-lunar-eclipse",
+          "hear": "hear-lunar-eclipse"
+        }
+      ],
+      "scene": "moon",
+      "art": "art-luna.png",
+      "voice": "lesson-luna",
+      "say": "say-luna"
+    }
+  ]
+}

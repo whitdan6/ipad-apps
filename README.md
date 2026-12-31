@@ -23,6 +23,7 @@ Shared build notes live in [`docs/AI_README_FIRST.md`](docs/AI_README_FIRST.md) 
 | App | What it does |
 |-----|----------------|
 | [Kids Studio](apps/KidColoring/) | Native coloring, letter tracing, speech, and mazes |
+| [Word Pictures](apps/WordPictures/) | Prefixes, suffixes, and Greek and Latin roots, with original pictures, stories, and recorded voice |
 | [Scriptures](apps/Scriptures/) | Native scripture reader with hymns, study helps, and Scripture Golf. Church content is prepared locally and is not stored in this repository |
 | [Bingo](apps/ChristmasBingo/) | Holiday and party bingo with host/caller, iPad join, and a browser player |
 | [KidChess](apps/KidChess/) | Chess app with offline bots, local Wi-Fi play, puzzles, lessons, and a Lichess client with no chat |

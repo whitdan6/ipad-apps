@@ -124,6 +124,12 @@ Read this file first before compiling, packaging, or deploying any app for prima
 - **Gotcha fixed in 1.0.4:** CRLF entitlements → instant launch kill (`OSUnserializeXML` syntax error).
 - **1.1.0+:** No HTML shell; mazes must hard-block walls.
 
+### Word Pictures (`com.whiting.wordpictures`)
+- **Path:** `apps/WordPictures/` — native UIKit kids app for prefixes, suffixes, and Greek/Latin roots. Original pictures and stories.
+- **Build:** `SDK=/path/to/iPhoneOS14.5.sdk ./build_deb.sh` → `com.whiting.wordpictures_1.0.0_iphoneos-arm.deb`. Lessons, art, and recorded voice install to `/var/mobile/Library/WordPictures/`.
+- **Features:** 21 prefixes, 16 suffixes, 28 roots, picture and story lessons, practice, Kokoro `af_heart` voice clips, and the shared parental timer. See `apps/WordPictures/README.md`.
+- **Voice:** clips are AAC CAF and play with `AVAudioPlayer`. Practice speaks the word part or the example word only, so the spoken line does not give away the answer. Regenerate clips with a local Kokoro environment; do not commit that environment.
+
 ### SuperTux (`com.whiting.supertux`)
 - **Path:** `apps/SuperTux/`
 - **Build & Package:** `./build_deb.sh` → `com.whiting.supertux_1.0.3_iphoneos-arm.deb`

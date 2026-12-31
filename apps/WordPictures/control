@@ -1,0 +1,9 @@
+Package: com.whiting.wordpictures
+Name: Word Pictures
+Version: 1.0.0
+Architecture: iphoneos-arm
+Depends: firmware (>= 9.0)
+Description: Offline kids app for prefixes, suffixes, and Greek and Latin roots, with recorded voice and the shared parental timer.
+Maintainer: Whiting Family
+Author: Whiting Family
+Section: Education
